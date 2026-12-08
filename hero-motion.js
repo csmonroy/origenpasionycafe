@@ -42,7 +42,7 @@
       // Follow closely over the cone, then ease the range towards the edge of the artwork.
       const across = u - .41;
       const down = v - .39;
-      const dx = Math.round(30 * Math.tanh(across * 10) + 40 * across);
+      const dx = Math.round(27 * Math.tanh(across * 10) + 24 * across);
       const dy = Math.round(8 * Math.tanh(down * 7) + 26 * down);
       const bedY = dy * .12 - dx * .06;
       // The drawn stream spans 87 SVG units from the spout to the coffee bed.
@@ -121,6 +121,17 @@
   applyPreference();
 
   if (!ritual) return;
+  // Two turns expand from the centre and narrow again on the tilted surface of the grounds.
+  const orbitSteps = 48;
+  const pourOrbit = Array.from({ length: orbitSteps + 1 }, (_, step) => {
+    const progress = step / orbitSteps;
+    const angle = progress * 4 * Math.PI;
+    const radius = 34 * Math.sin(progress * Math.PI) ** 2;
+    const dx = radius * Math.sin(angle);
+    const dy = radius * .20 * Math.cos(angle) - dx * .06;
+    return { transform: 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px)' };
+  });
+
   function stopPour() {
     clearTimeout(replayTimer);
     replayTimer = 0;
@@ -151,6 +162,7 @@
       { transform: 'rotate(-3deg)', offset: .72 }, { transform: 'rotate(0deg)', offset: .92 },
       { transform: 'rotate(0deg)' }
     ], { easing: 'ease-in-out' });
+    animate('.brew-orbit', pourOrbit);
     animate('.brew-stream', [
       { opacity: 0, transform: 'scaleY(.02)' }, { opacity: 0, transform: 'scaleY(.02)', offset: guiding ? .025 : .10 },
       { opacity: 1, transform: 'scaleY(1)', offset: guiding ? .12 : .22 }, { opacity: .78, transform: 'scaleY(1)', offset: .74 },

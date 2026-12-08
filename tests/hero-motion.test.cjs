@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../hero-motion.js'), 'utf8');
 const svg = fs.readFileSync(path.join(__dirname, '../img/v60-origen.svg'), 'utf8');
-const classes = new Set([...svg.matchAll(/\bclass="([^"]+)"/g)].flatMap(match => match[1].split(/\s+/)));
+const classNames = [...svg.matchAll(/\bclass="([^"]+)"/g)].flatMap(match => match[1].split(/\s+/));
 
 function setup({ touch = false, reduced = false, business = false, legacyMedia = false, observer = true, webAnimations = true } = {}) {
   const parts = new Map();
@@ -25,19 +25,20 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
     timers.delete(id);
   }
 
-  function element(selector) {
-    if (parts.has(selector)) return parts.get(selector);
+  function element(selector, index = 0) {
+    const key = selector + ':' + index;
+    if (parts.has(key)) return parts.get(key);
     const part = Object.assign(new EventTarget(), {
       style: { removeProperty(name) { delete this[name]; } },
       setAttribute(name, value) { this[name] = value; },
-      animate() {
-        const animation = { selector, playState: 'running', cancel() { this.playState = 'idle'; } };
+      animate(keyframes) {
+        const animation = { selector, keyframes, playState: 'running', cancel() { this.playState = 'idle'; } };
         animations.push(animation);
         return animation;
       }
     });
     if (!webAnimations) delete part.animate;
-    parts.set(selector, part);
+    parts.set(key, part);
     return part;
   }
 
@@ -51,8 +52,8 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
   frame.getBoundingClientRect = () => rect;
   frame.closest = () => business ? null : ritual;
   frame.firstElementChild = element('photo');
-  frame.querySelector = selector => classes.has(selector.slice(1)) ? element(selector) : null;
-  frame.querySelectorAll = selector => frame.querySelector(selector) ? [element(selector)] : [];
+  frame.querySelectorAll = selector => classNames.filter(name => name === selector.slice(1)).map((_, index) => element(selector, index));
+  frame.querySelector = selector => frame.querySelectorAll(selector)[0] || null;
   const playback = element('.brew-playback');
   playback.hidden = true;
   const ritual = {
@@ -85,6 +86,7 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
 
   return {
     element,
+    animations,
     scrollDrawingTo(top) {
       rect.top = top;
       rect.bottom = top + rect.height;
@@ -121,11 +123,35 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
   };
 }
 
-function translation(part) {
-  const match = part.style.transform?.match(/translate(?:3d)?\(\s*(-?[\d.]+)px,\s*(-?[\d.]+)px/);
-  assert.ok(match, 'kettle has a pointer-driven translation');
+function coordinates(transform) {
+  const match = transform?.match(/translate(?:3d)?\(\s*(-?[\d.]+)(?:px)?,\s*(-?[\d.]+)(?:px)?/);
+  assert.ok(match, 'expected a translation on both axes');
   return [Number(match[1]), Number(match[2])];
 }
+
+function translation(part) {
+  return coordinates(part.style.transform);
+}
+
+test('the spout and the impact follow the same elliptical pour around the pointer position', () => {
+  const page = setup({ reduced: true });
+  page.intersect(1);
+  page.pointer('pointermove', 420, 320);
+  const orbits = page.animations.filter(animation => animation.selector === '.brew-orbit');
+  assert.equal(orbits.length, 2);
+  assert.deepEqual(orbits[0].keyframes, orbits[1].keyframes);
+  const points = Array.from(orbits[0].keyframes, frame => coordinates(frame.transform));
+  assert.equal(Math.hypot(...points[0]), 0);
+  assert.equal(Math.hypot(...points.at(-1)), 0);
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  assert.ok(Math.min(...xs) < 0 && Math.max(...xs) > 0);
+  assert.ok(Math.min(...ys) < 0 && Math.max(...ys) > 0);
+  assert.ok(Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys));
+  const turns = points.slice(1).some(([x, y], i) => points[i][0] * y !== points[i][1] * x);
+  assert.ok(turns, 'the pour travels around the center instead of tracing a straight line');
+  assert.notDeepEqual(translation(page.element('.brew-gesture')), [0, 0]);
+});
 
 test('moving over the V60 replays the pour and moves the kettle in the pointer direction', () => {
   const page = setup();
