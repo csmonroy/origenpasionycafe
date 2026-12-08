@@ -1,0 +1,160 @@
+.ritual {
+  --walnut: #36251b;
+  --copper: #875534;
+  display: grid;
+  grid-template: "heading photo" 1fr "details photo" 1fr / minmax(0, .88fr) minmax(0, 1.12fr);
+  column-gap: clamp(30px, 5vw, 110px);
+  min-height: clamp(530px, calc(var(--section-viewport) - var(--header-height)), 1080px);
+  padding: clamp(24px, 4vh, 54px) clamp(24px, 3.4vw, 84px) clamp(24px, 4vh, 54px) clamp(32px, 6vw, 150px);
+  border-bottom: 1px solid #d8cbbb;
+  background: radial-gradient(ellipse at 74% 64%, #f0e7d9, transparent 62%), #f5efe4;
+  color: var(--walnut);
+}
+.ritual-heading { grid-area: heading; align-self: end; padding-block: 20px clamp(22px, 3.3vh, 40px); }
+.ritual .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 clamp(15px, 2.4vh, 28px);
+  color: #71482d;
+  font-size: 12px;
+  letter-spacing: .14em;
+}
+.ritual .eyebrow::before { content: ''; width: 30px; height: 1px; background: #a57d54; }
+.ritual h1 {
+  margin: 0;
+  font-size: clamp(56px, 6.25vw, 118px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -.055em;
+  color: var(--walnut);
+}
+.ritual h1 em { display: block; color: var(--copper); font-weight: 500; }
+.brew-drawing {
+  grid-area: photo;
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y pinch-zoom;
+}
+.brew-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+.brew-kettle { transform-box: view-box; transform-origin: 252px 91px; }
+.brew-water-height { transform-box: view-box; transform-origin: 252px 93px; }
+@media (prefers-reduced-motion: no-preference) {
+  .brew-drawing:not(.is-guiding) :is(.brew-gesture, .brew-water-height, .brew-impact) {
+    transition: transform 160ms ease-out;
+  }
+}
+.brew-stream, .brew-coffee, .brew-ripple { transform-box: fill-box; }
+.brew-stream { transform-origin: center top; }
+.brew-coffee { transform-origin: center bottom; }
+.brew-ripple { transform-origin: center; }
+.ritual-details { grid-area: details; align-self: start; min-width: 0; padding-bottom: 20px; }
+.ritual-choices { display: inline-flex; gap: clamp(16px, 2.2vw, 38px); border-bottom: 1px solid #c6b8a8; }
+.ritual-choices a {
+  margin-bottom: -1px;
+  padding: 9px 0;
+  border-bottom: 2px solid transparent;
+  color: #69574a;
+  font-size: clamp(14px, 1.05vw, 17px);
+  font-weight: 600;
+  text-decoration: none;
+}
+.ritual-choices a:is([aria-selected="true"], :hover) { color: var(--walnut); border-bottom-color: var(--copper); }
+.ritual-panel { max-width: 43ch; padding-top: 17px; }
+.ritual-panel[hidden] { display: none; }
+.ritual-panel p { margin: 0; color: #5a493d; font-size: clamp(16px, 1.14vw, 20px); line-height: 1.6; }
+.ritual-panel .btn { min-height: 46px; margin-top: 20px; background: var(--walnut); color: #fff7e9; }
+.ritual-panel .btn:hover { background: #573a28; }
+.ritual a:focus-visible { outline: 2px solid #85572f; outline-offset: 4px; }
+@media (min-width: 761px) and (max-height: 800px) {
+  .ritual { grid-template-rows: 1.4fr 1fr; }
+  .ritual-heading { padding-block: 8px 18px; }
+}
+.shop .product { border-bottom: 1px solid var(--line); padding-bottom: 22px; }
+.shop .product-image { border-radius: 4px; }
+.shop .section-heading { margin-bottom: clamp(28px,4vw,58px); }
+
+@media (min-width: 1440px) {
+  main > .section > .container { width: min(88%, 1680px); }
+  .ritual { padding-inline-start: max(6vw, calc((100% - 1680px) / 2)); }
+}
+
+@media (min-width: 761px) {
+  .product { display: flex; flex-direction: column; }
+  .product-body { display: flex; flex-direction: column; flex: 1; }
+  .product-bottom { margin-top: auto; }
+  .product-body h3 { margin-bottom: 12px; }
+  .product-body p { margin-top: 0; }
+}
+
+@media (min-width: 761px) and (max-width: 1050px) {
+  .experience-card-grid { grid-template-columns: 1fr; gap: 30px; }
+  .experience-card {
+    display: grid;
+    grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+    align-items: start;
+    gap: clamp(24px, 4vw, 44px);
+    padding-block-start: 30px;
+    border-top: 1px solid #74644e;
+    background: transparent;
+    color: var(--cream);
+  }
+  .experience-card-photo { position: sticky; top: calc(var(--header-height) + 16px); }
+  .experience-card-photo img { aspect-ratio: 4 / 3; }
+  .experience-card-body { padding: 0; }
+  .experience-card h3 { font-size: clamp(28px, 3.5vw, 34px); min-height: 0; margin-bottom: 12px; }
+  .experience-card .experience-fit { min-height: 0; margin-bottom: 16px; color: #ded7c9; }
+  .experience-card-price { min-height: 0; }
+  .experience-card-price span { color: #ded7c9; }
+  .experience-card-price .price-unit { color: var(--cream); }
+  .experience-more { margin-bottom: 20px; border-color: #74644e; }
+  .experience-card .btn { width: auto; color: var(--cream); border-color: var(--gold); }
+  .experience-card .btn:is(:hover, :focus-visible) { background: var(--gold); color: var(--ink); }
+}
+
+@media (min-width: 761px) and (max-width: 1050px) and (orientation: portrait) {
+  .ritual { min-height: clamp(530px, 76vw, 730px); }
+}
+
+@media (max-width: 760px) {
+  .ritual {
+    grid-template: "heading" auto "photo" auto "details" auto / minmax(0, 1fr);
+    gap: 18px;
+    min-height: auto;
+    padding: clamp(22px, 5vw, 32px) max(20px, 5vw) 30px;
+  }
+  .ritual-heading, .ritual-details { padding: 0; }
+  .ritual .eyebrow { margin-bottom: 10px; }
+  .ritual h1 { font-size: clamp(41px, 8.7vw, 63px); }
+  .brew-drawing {
+    height: clamp(218px, min(66vw, 34vh), 330px);
+    height: clamp(218px, min(66vw, 34svh), 330px);
+  }
+  .ritual-panel { padding-top: 12px; }
+  .ritual-panel .btn { margin-top: 14px; }
+
+  .products { gap: 0; border-top: 1px solid var(--line); }
+  .shop .product {
+    display: grid;
+    grid-template-columns: clamp(86px, 28vw, 150px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(14px, 4vw, 24px);
+    padding-block: 20px;
+  }
+  .product-body { min-width: 0; padding: 0; }
+  .product-body h3 { font-size: clamp(24px, 5.8vw, 30px); }
+  .product-body p { margin: 5px 0 0; font-size: 14px; line-height: 1.45; }
+  .product-bottom { border: 0; padding-top: 7px; gap: 2px 12px; }
+  .product-price { font-size: 20px; font-weight: 500; line-height: 1.45; }
+  .product-price small { display: inline-block; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .product-bottom .text-link { gap: 10px; }
+}

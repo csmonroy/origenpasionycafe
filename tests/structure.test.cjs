@@ -54,6 +54,13 @@ test('all shipped images are referenced by the published pages or shared styles'
   for (const image of files(path.join(root, 'img'))) assert.ok(runtime.includes(image), 'Unreferenced image: ' + image);
 });
 
+test('both home pages embed the current V60 artwork for the first render', () => {
+  const art = fs.readFileSync(path.join(root, 'img/v60-origen.svg'), 'utf8').trim().replace(/\r\n/g, '\n');
+  for (const route of ['/', '/en/']) {
+    assert.ok(published.get(route).replace(/\r\n/g, '\n').includes(art), route + ': rebuild the V60 illustration');
+  }
+});
+
 test('translation dictionary only contains text and accessible attributes used by current pages', () => {
   const used = new Set();
   for (const route of ['/', '/empresas/', '/privacidad/']) {

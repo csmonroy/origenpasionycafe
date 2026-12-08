@@ -21,21 +21,20 @@ if (languagePicker) {
   });
   languagePicker.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { languagePicker.open = false; }));
 }
-if (window.location?.href) {
-  const languageLinks = [...document.querySelectorAll('.language-switch a')].map(link => ({ link, base: link.getAttribute('href').split('#')[0] }));
-  function updateNavigationContext() {
-    const current = new URL(window.location.href);
-    document.querySelectorAll('.nav-list a').forEach(link => {
-      const target = new URL(link.href, current);
-      const section = document.getElementById(current.hash.slice(1))?.closest('section[id]');
-      const matches = target.pathname === current.pathname && (target.hash ? target.hash === (current.hash || '#top') || target.hash === '#' + section?.id : !current.hash || current.hash === '#top');
-      if (matches) link.setAttribute('aria-current', target.hash ? 'location' : 'page');
-      else link.removeAttribute('aria-current');
-    });
-    languageLinks.forEach(({link,base}) => link.setAttribute('href', base + current.hash));
+const languageLinks = languagePicker ? [...languagePicker.querySelectorAll('a')].map(link => ({
+  link, path: link.pathname
+})) : [];
+let readingAnchor = '';
+
+function refreshLanguageLinks() {
+  if (!languageLinks.length) return;
+  const coffee = selectedCoffeePreset();
+  const query = coffee ? '?coffee=' + encodeURIComponent(coffee) : '';
+  const hash = readingAnchor ? '#' + readingAnchor : '';
+  for (const { link, path } of languageLinks) {
+    const href = path + query + hash;
+    if (link.getAttribute('href') !== href) link.setAttribute('href', href);
   }
-  window.addEventListener('hashchange', updateNavigationContext);
-  updateNavigationContext();
 }
 function closeMenu(returnFocus = false) {
   menu?.classList.remove('is-open');
@@ -61,7 +60,18 @@ if (toggle && menu) {
   menu.addEventListener('focusout', event => {
     if (event.relatedTarget && !event.relatedTarget.closest('.nav')) closeMenu();
   });
-  window.matchMedia('(min-width: 1051px)').addEventListener('change', () => closeMenu());
+  const desktop = window.matchMedia('(min-width: 1051px)');
+  const closeOnResize = () => closeMenu();
+  if (desktop.addEventListener) desktop.addEventListener('change', closeOnResize);
+  else desktop.addListener(closeOnResize);
+}
+const faq = document.querySelector('.faq-list');
+if (faq && !('name' in document.createElement('details'))) {
+  const questions = faq.querySelectorAll('details[name="faq"]');
+  questions.forEach(question => question.addEventListener('toggle', () => {
+    if (!question.open) return;
+    questions.forEach(other => { if (other !== question && other.open) other.open = false; });
+  }));
 }
 const WHATS_NUMBER = '573012669975';
 const form = document.getElementById('reservation-form');
@@ -81,7 +91,16 @@ const presets = {
   bourbon_rosado: { service: 'Comprar café para casa', product: 'Bourbon Rosado' },
   bourbon_sidra: { service: 'Comprar café para casa', product: 'Bourbon Sidra' }
 };
+const coffeePresets = new Map(Object.entries(presets).filter(([, preset]) => preset.product));
 function isCoffeeOrder() { return tipo?.value === 'Comprar café para casa'; }
+function selectedCoffeePreset() {
+  if (isCoffeeOrder()) {
+    for (const [key, preset] of coffeePresets) {
+      if (preset.product === product.value) return key;
+    }
+  }
+  return '';
+}
 function buildMessageDetailed() {
   const coffee = isCoffeeOrder();
   const value = id => document.getElementById(id)?.value.trim() || '';
@@ -109,6 +128,7 @@ function updateForm() {
   if (quantity) quantity.placeholder = coffee ? text('Ej. 2 bolsas', 'E.g. 2 bags') : text('Ej. 4 personas', 'E.g. 4 people');
   if (selectionStatus) selectionStatus.textContent = text('Tu selección: ', 'Your selection: ') + (coffee && product?.value ? product.value : serviceName(tipo?.value || ''));
   setWhatsLink();
+  refreshLanguageLinks();
 }
 document.querySelectorAll('[data-preset]').forEach(button => {
   button.addEventListener('click', () => {
@@ -121,6 +141,11 @@ document.querySelectorAll('[data-preset]').forEach(button => {
   });
 });
 if (form) {
+  const preset = coffeePresets.get(new URLSearchParams(window.location.search).get('coffee'));
+  if (preset) {
+    tipo.value = preset.service;
+    product.value = preset.product;
+  }
   tipo?.addEventListener('change', () => {
     if (quantity) quantity.value = '';
     if (product) product.value = '';
@@ -165,4 +190,75 @@ if (businessForm) {
   }));
   businessForm.addEventListener('submit', event => { event.preventDefault(); updateBusinessLink(); window.location.assign(businessLink.href); });
   updateBusinessLink();
+}
+
+if (languagePicker && menu) {
+  const header = document.querySelector('.site-header');
+  const main = document.querySelector('main');
+  const chapters = [...document.querySelectorAll('main > section, .privacy-copy > h2[id], footer[id]')];
+  const links = [...menu.querySelectorAll('a')].filter(link => link.pathname === location.pathname);
+  let currentChapter;
+  let editedForm;
+  let frame = 0;
+
+  function readPosition() {
+    const headerBottom = header.getBoundingClientRect().bottom;
+    const readingLine = headerBottom + Math.min(160, (window.innerHeight - headerBottom) * .25);
+    let chapter = null;
+    for (const candidate of chapters) {
+      if (candidate.getBoundingClientRect().top > readingLine) break;
+      chapter = candidate;
+    }
+    if (window.scrollY > 0 && Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight) {
+      chapter = chapters[chapters.length - 1];
+    }
+    let anchor = chapter?.id || '';
+    // A chosen card and a form can share a row with the start of their parent section.
+    const target = document.getElementById(location.hash.slice(1));
+    const detail = editedForm || (target?.matches('main article, main form, #servicios, #contacto') && target);
+    if (detail) {
+      const box = detail.getBoundingClientRect();
+      if (box.top <= readingLine && box.bottom > headerBottom + 1) {
+        chapter = detail.closest('section');
+        anchor = detail.id;
+      } else {
+        editedForm = null;
+      }
+    }
+    if (currentChapter !== chapter) {
+      currentChapter = chapter;
+      const id = chapter?.id || 'top';
+      for (const link of links) {
+        if (link.hash === '#' + id) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+    }
+    if (readingAnchor !== anchor) {
+      readingAnchor = anchor;
+      refreshLanguageLinks();
+    }
+  }
+
+  function scheduleReading() {
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      readPosition();
+    });
+  }
+  main.addEventListener('focusin', event => {
+    editedForm = event.target.closest('form');
+    scheduleReading();
+  });
+  window.addEventListener('scroll', scheduleReading, { passive: true });
+  window.addEventListener('resize', scheduleReading);
+  window.addEventListener('hashchange', scheduleReading);
+  window.addEventListener('pageshow', scheduleReading);
+  languagePicker.addEventListener('toggle', () => { if (languagePicker.open) readPosition(); });
+  languagePicker.addEventListener('click', readPosition, true);
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(scheduleReading);
+    observer.observe(main);
+    observer.observe(header);
+  }
+  readPosition();
 }

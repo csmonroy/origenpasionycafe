@@ -8,7 +8,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const source = fs.readFileSync(path.join(root, 'script.js'), 'utf8');
 
 // Exercise the real script with isolated form fields, without external libraries.
-function setup(language = 'es-CO', business = false, fileOverride) {
+function setup(language = 'es-CO', business = false, fileOverride, browser = {}) {
   const page = fs.readFileSync(path.join(root, fileOverride || (business ? (language === 'en' ? 'en/business/index.html' : 'empresas/index.html') : (language === 'en' ? 'en/index.html' : 'index.html'))), 'utf8');
   const fields = new Map();
   function element(value = '') {
@@ -26,13 +26,15 @@ function setup(language = 'es-CO', business = false, fileOverride) {
   }));
   const businessButtons = [...page.matchAll(/data-business-preset="([^"]+)"/g)].map(([, preset]) => ({ ...element(), preset, getAttribute() { return preset; } }));
   const context = vm.createContext({
+    URL, URLSearchParams, ...browser.globals,
     document: {
       documentElement: {lang: language},
       querySelector: () => null,
       getElementById: id => fields.get(id),
-      querySelectorAll: selector => selector === '[data-business-preset]' ? businessButtons : buttons
+      querySelectorAll: selector => ({ '[data-business-preset]': businessButtons, '[data-preset]': buttons })[selector] || [],
+      ...browser.document
     },
-    window: { location: { assign(url) { context.destination = url; } } }
+    window: { location: { assign(url) { context.destination = url; } }, ...browser.window }
   });
   vm.runInContext(source, context);
   return {
@@ -58,6 +60,122 @@ test('all published presets select the correct service or coffee', () => {
   }
 });
 
+test('switching language restores a known coffee and follows subsequent manual choices', () => {
+  for (const language of ['en', 'es-CO']) {
+    const s = setup(language, false, undefined, { window: { location: { search: '?coffee=bourbon_sidra' } } });
+    const selected = () => vm.runInContext('selectedCoffeePreset()', s.context);
+    assert.equal(selected(), 'bourbon_sidra');
+    assert.equal(s.fields.get('product-field').hidden, false);
+    assert.match(s.message(), language === 'en' ? /Coffee: Bourbon Sidra/ : /Café: Bourbon Sidra/);
+    s.fields.get('producto').value = 'Bourbon Rosado';
+    s.fields.get('producto').fire('change');
+    assert.equal(selected(), 'bourbon_rosado');
+    s.fields.get('producto').value = '';
+    s.fields.get('producto').fire('change');
+    assert.equal(selected(), '');
+    s.choose('blend_de_casa');
+    assert.equal(selected(), 'blend_de_casa');
+    s.choose('cata');
+    assert.equal(selected(), '');
+  }
+  for (const unrelated of ['constructor', 'personalizada', 'unknown']) {
+    const s = setup('es-CO', false, undefined, { window: { location: { search: '?coffee=' + unrelated } } });
+    assert.equal(s.fields.get('tipo').value, 'Cata de café de especialidad');
+    assert.equal(s.fields.get('product-field').hidden, true);
+  }
+});
+
+test('older media query listeners still allow coffee selection and exclusive FAQ opening', () => {
+  const menu = new EventTarget(), toggle = new EventTarget(), faq = new EventTarget();
+  menu.classList = { add() {} };
+  menu.querySelectorAll = () => [];
+  const questions = [new EventTarget(), new EventTarget()];
+  faq.querySelectorAll = () => questions;
+  let resizeListener;
+  const s = setup('es-CO', false, undefined, {
+    document: {
+      querySelector: selector => ({ '.nav-toggle': toggle, '.nav-list': menu, '.faq-list': faq })[selector],
+      createElement: () => ({}),
+      addEventListener() {}
+    },
+    window: { matchMedia: () => ({ addListener(fn) { resizeListener = fn; } }) }
+  });
+  assert.equal(typeof resizeListener, 'function');
+  s.choose('bourbon_rosado');
+  assert.equal(s.fields.get('producto').value, 'Bourbon Rosado');
+  questions[0].open = true;
+  questions[1].open = true;
+  questions[1].dispatchEvent(new Event('toggle'));
+  assert.equal(questions[0].open, false);
+  assert.equal(questions[1].open, true);
+});
+
+test('manual scrolling highlights the chapter and translates a visible form without rewriting history', () => {
+  const initialURL = 'https://origenpasionycafe.com/#reservation-form';
+  const location = new URL(initialURL);
+  const history = {
+    replaceState() { assert.fail('scroll changed a history entry'); },
+    pushState() { assert.fail('scroll added a history entry'); }
+  };
+  const events = new EventTarget();
+  const frames = [];
+  let scrollY = 0;
+  function region(id, top, height) {
+    return Object.assign(new EventTarget(), {
+      id,
+      getBoundingClientRect: () => ({ top: top - scrollY, bottom: top + height - scrollY })
+    });
+  }
+  function link(href) {
+    const attributes = new Map([['href', href]]);
+    const target = new URL(href, initialURL);
+    return Object.assign(new EventTarget(), {
+      pathname: target.pathname, hash: target.hash,
+      getAttribute: key => attributes.get(key),
+      setAttribute: (key, value) => attributes.set(key, value),
+      removeAttribute: key => attributes.delete(key)
+    });
+  }
+  const chapters = [
+    region('', 64, 536), region('tienda', 600, 600), region('experiencias', 1200, 900),
+    region('reservar', 2100, 900), region('preguntas', 3000, 600), region('pie', 3600, 350)
+  ];
+  const form = region('reservation-form', 2400, 400);
+  form.matches = () => true;
+  form.closest = () => chapters.find(chapter => chapter.id === 'reservar');
+  const english = link('/en/');
+  const navigation = ['top', 'tienda', 'experiencias', 'reservar', 'preguntas'].map(id => link('/#' + id));
+  const picker = Object.assign(new EventTarget(), {querySelectorAll: () => [english]});
+  const menu = {querySelectorAll: () => navigation};
+  const header = {getBoundingClientRect: () => ({ bottom: 64 })};
+  const main = new EventTarget();
+  const {context} = setup('es-CO', false, undefined, {
+    globals: {location, history, requestAnimationFrame: fn => frames.push(fn)},
+    window: {location, history, innerHeight: 600, scrollY, addEventListener: events.addEventListener.bind(events)},
+    document: {
+      documentElement: {lang: 'es-CO', scrollHeight: 3950},
+      addEventListener() {},
+      getElementById: id => id === form.id ? form : chapters.find(chapter => chapter.id === id),
+      querySelector: selector => ({'.language-picker': picker, '.nav-list': menu, '.site-header': header, main})[selector],
+      querySelectorAll: selector => selector.includes('main > section') ? chapters : []
+    }
+  });
+  function at(y, expectedMenu, expectedHref) {
+    context.window.scrollY = scrollY = y;
+    events.dispatchEvent(new Event('scroll'));
+    while (frames.length) frames.shift()();
+    const marked = navigation.filter(item => item.getAttribute('aria-current'));
+    assert.deepEqual(marked.map(item => item.hash), expectedMenu ? [expectedMenu] : []);
+    assert.equal(english.getAttribute('href'), expectedHref);
+    assert.equal(location.href, initialURL);
+  }
+  at(1150, '#experiencias', '/en/#experiencias');
+  at(2350, '#reservar', '/en/#reservation-form');
+  at(3000, '#preguntas', '/en/#preguntas');
+  at(3350, null, '/en/#pie');
+  at(550, '#tienda', '/en/#tienda');
+});
+
 test('switching from a reservation to coffee omits its date and resets quantity', () => {
   const s = setup();
   s.fields.get('fecha').value = 'sábado';
@@ -69,6 +187,22 @@ test('switching from a reservation to coffee omits its date and resets quantity'
   assert.ok(!s.message().includes('4 personas'));
   assert.ok(s.message().includes('Café: Bourbon Sidra'));
   assert.ok(s.message().includes('Presentación: bolsa de 250 g'));
+});
+
+test('choosing a product, experience or business service links directly to its focusable form in either language', () => {
+  for (const [file, formId, attribute, count] of [
+    ['index.html', 'reservation-form', 'data-preset', 6],
+    ['en/index.html', 'reservation-form', 'data-preset', 6],
+    ['empresas/index.html', 'business-form', 'data-business-preset', 4],
+    ['en/business/index.html', 'business-form', 'data-business-preset', 4]
+  ]) {
+    const page = fs.readFileSync(path.join(root, file), 'utf8');
+    const choices = [...page.matchAll(new RegExp('<a\\b[^>]* ' + attribute + '="[^"]+"[^>]*>', 'g'))];
+    assert.equal(choices.length, count, file);
+    for (const [choice] of choices) assert.ok(choice.includes('href="#' + formId + '"'), choice);
+    const formTag = page.match(new RegExp('<form id="' + formId + '"[^>]*>'))[0];
+    assert.match(formTag, /tabindex="-1"/);
+  }
 });
 
 test('changing service clears the product and prevents stale coffee in reservations', () => {
@@ -230,8 +364,12 @@ test('experience descriptions resolve to the integrated service cards in both la
 test('each audience has identical primary navigation labels, order and destinations', () => {
   const groups=[['index.html','privacidad/index.html'],['en/index.html','en/privacy/index.html']];
   for(const group of groups){
-    const menus=group.map(file=>fs.readFileSync(path.join(root,file),'utf8').match(/<ul class="nav-list" id="nav-list">([\s\S]*?)<\/ul>/)[1].replace(/ aria-current="[^"]+"/g,''));
-    for(const menu of menus) assert.equal(menu,menus[0],group.join(', '));
+    const menus = group.map(file => {
+      const url = 'https://origenpasionycafe.com/' + file.replace('index.html', '');
+      const list = fs.readFileSync(path.join(root,file),'utf8').match(/<ul class="nav-list" id="nav-list">([\s\S]*?)<\/ul>/)[1];
+      return [...list.matchAll(/href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(([,href,label]) => [new URL(href, url).href, label]);
+    });
+    assert.deepEqual(menus[0], menus[1], group.join(', '));
   }
 });
 
@@ -281,7 +419,11 @@ test('only two commercial pages per language are in the sitemap and menus stay w
   for(const [route,file] of Object.entries(routes)){
     const page=fs.readFileSync(path.join(root,file),'utf8');
     const nav=page.match(/<ul class="nav-list" id="nav-list">([\s\S]*?)<\/ul>/)[1];
-    for(const [,href] of nav.matchAll(/href="([^"]+)"/g)) assert.equal(new URL(href,'https://origenpasionycafe.com').pathname,route);
+    for(const [,href] of nav.matchAll(/href="([^"]+)"/g)) {
+      const target = new URL(href, 'https://origenpasionycafe.com' + route + '?coffee=bourbon_sidra');
+      assert.equal(target.pathname, route);
+      assert.equal(target.search, '?coffee=bourbon_sidra', 'In-page navigation should keep the current document');
+    }
     assert.doesNotMatch(page,/href="[^" ]*(?:experiencias-de-cafe|coffee-experiences|cafe-para-eventos|event-coffee)/);
     assert.equal((page.match(/<form /g)||[]).length,1);
   }

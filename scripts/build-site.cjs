@@ -6,19 +6,19 @@ const dictionary = JSON.parse(fs.readFileSync(path.join(root, 'content/en.json')
 const origin = 'https://origenpasionycafe.com';
 const pages = [
   { file: 'index.html', enFile: 'en/index.html', es: '/', en: '/en/', business: false,
-    titles: ['Café fresco, catas y cursos de café en Bogotá | Origen, Pasión y Café', 'Coffee, tastings & brewing classes in Bogotá | Origen, Pasión y Café'],
-    descriptions: ['Café de especialidad de tostión reciente en Bogotá. Bolsas de 250 g desde $25.000 COP, catas y cursos. Descubre la frescura con Origen, Pasión y Café.', 'Recently roasted specialty coffee in Bogotá. 250 g bags from COP $25,000, coffee tastings and brewing classes. Discover Origen, Pasión y Café.'] },
+    titles: ['Café de especialidad y experiencias de café en Bogotá | Origen', 'Specialty coffee and coffee experiences in Bogotá | Origen'],
+    descriptions: ['Café de tostión reciente desde $25.000 COP por 250 g. Descubre catas de café y cursos de preparación en Bogotá. Consulta por WhatsApp con Origen, Pasión y Café.', 'Recently roasted coffee from COP $25,000 per 250 g. Explore guided coffee tastings and brewing classes in Bogotá. Enquire via WhatsApp at Origen, Pasión y Café.'] },
   { file: 'empresas/index.html', enFile: 'en/business/index.html', es: '/empresas/', en: '/en/business/', business: true,
-    titles: ['Café para empresas y eventos en Bogotá | Origen, Pasión y Café', 'Coffee for businesses & events in Bogotá | Origen, Pasión y Café'],
-    descriptions: ['Soluciones de café para empresas en Bogotá: café verde, pedidos por volumen, tostión de microlotes y barra para eventos. Conversemos sobre tu proyecto.', 'Coffee solutions for businesses in Bogotá: green coffee, bulk orders, microlot roasting and event coffee bars. Let’s discuss your project.'] },
+    titles: ['Barra de café para eventos en Bogotá | Origen, Pasión y Café', 'Coffee bar for events in Bogotá | Origen, Pasión y Café'],
+    descriptions: ['Cotiza una barra de café para eventos corporativos y asambleas en Bogotá. También ofrecemos café verde, café por volumen y tostión de microlotes desde 1 kg.', 'Request a coffee bar quote for corporate events and condominium meetings in Bogotá. We also offer green coffee, bulk roasted coffee and microlot roasting from 1 kg.'] },
   { file: 'privacidad/index.html', enFile: 'en/privacy/index.html', es: '/privacidad/', en: '/en/privacy/', kind: 'privacy',
     titles: ['Privacidad | Origen, Pasión y Café','Privacy | Origen, Pasión y Café'],
     descriptions: ['Cómo usamos los datos de contacto y la medición opcional del sitio de Origen, Pasión y Café.','How Origen, Pasión y Café uses contact information and optional website analytics.'] }
 ];
 // Una sola definición por segmento: mismos nombres, orden y destinos en todas sus páginas.
 const navigation = {
-  people: [['/#top', 'Inicio'], ['/#tienda', 'Café para casa'], ['/#experiencias', 'Catas y cursos'], ['/#nosotros', 'Nuestra esencia'], ['/#reservar', 'Consultar']],
-  business: [['/empresas/#top', 'Inicio'], ['/empresas/#barra', 'Eventos'], ['/empresas/#cafe-negocio', 'Café para tu negocio'], ['/empresas/#tostion', 'Tostión'], ['/empresas/#cotizar', 'Cotizar']]
+  people: [['/#top', 'Inicio'], ['/#tienda', 'Café para casa'], ['/#experiencias', 'Catas y cursos'], ['/#nosotros', 'Nuestra esencia'], ['/#reservar', 'Consultar'], ['/#preguntas', 'Preguntas']],
+  business: [['/empresas/#top', 'Inicio'], ['/empresas/#barra', 'Eventos'], ['/empresas/#cafe-negocio', 'Café para tu negocio'], ['/empresas/#tostion', 'Tostión'], ['/empresas/#cotizar', 'Cotizar'], ['/empresas/#preguntas', 'Preguntas']]
 };
 function languageControl(page, english) {
   const chevron='<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
@@ -27,12 +27,48 @@ function languageControl(page, english) {
 }
 function sharedNavigation(html, page) {
   html = html.replace(/<nav class="language-switch"[\s\S]*?<\/nav>/, languageControl(page, false));
-  if (!html.includes('id="navigation-fallback"')) html = html.replace('</head>', '<noscript id="navigation-fallback"><style>@media(max-width:1050px){html .site-header .nav-list{display:flex!important;position:static;flex-direction:column;align-items:stretch;max-height:none}html .site-header .nav-toggle{display:none!important}.site-header .nav{width:100%}.site-header .header-inner{flex-wrap:wrap}.site-header{position:static}}</style></noscript>\n</head>');
+  const fallback = `<noscript id="navigation-fallback"><style>
+    [data-privacy-settings], .form > label, .form > select, .form > input, .form > textarea, .form > details,
+    .form > .form-field, .form > .form-row, .form > .selection-status, .form > .form-note { display: none; }
+    @media (max-width: 1050px) {
+      html { --anchor-offset: 12px; }
+      .site-header { position: static; }
+      .site-header .header-inner { flex-wrap: wrap; }
+      .site-header .nav { width: 100%; order: 5; }
+      .site-header .nav-toggle { display: none !important; }
+      html .site-header .nav-list { display: flex; position: static; flex-flow: row wrap; gap: 0 16px; padding: 0; }
+      .site-header .nav-list a { padding: 8px 0; }
+    }
+  </style></noscript>`;
+  html = html.replace(/<noscript id="navigation-fallback">[\s\S]*?<\/noscript>\s*/, '');
+  html = html.replace('</head>', fallback + '\n</head>');
   const items = navigation[page.business ? 'business' : 'people'];
   const links = items.map(([href,label]) => `<a href="${href}">${label}</a>`);
   html = html.replace(/<ul class="nav-list" id="nav-list">[\s\S]*?<\/ul>/, `<ul class="nav-list" id="nav-list">${links.map(link=>'<li>'+link+'</li>').join('')}</ul>`);
   const switchLink = page.business ? '<a href="/">Para personas</a>' : '<a href="/empresas/">Para empresas y eventos</a>';
-  return html.replace(/<nav aria-label="Navegación al pie">[\s\S]*?<\/nav>/, `<nav aria-label="Navegación al pie">${links.join('')}<a href="/catalogo.pdf" type="application/pdf" target="_blank" rel="noopener noreferrer" aria-label="Ver catálogo en PDF (se abre en otra pestaña)">Catálogo (PDF)</a>${switchLink}<a href="/privacidad/">Privacidad</a><button class="privacy-settings" type="button" data-privacy-settings>Preferencias de privacidad</button></nav>`);
+  const socialLinks = [
+    ['Instagram', 'https://www.instagram.com/origenpasionycafe/'],
+    ['Facebook', 'https://www.facebook.com/OrigenPasionyCafeCo/'],
+    ['TikTok', 'https://www.tiktok.com/@origenpasionycafe']
+  ].map(([label, href]) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+  const footer = `<footer class="site-footer" id="pie">
+    <div class="container footer-main">
+      <div class="footer-contact">
+        <h2>Contacto en Bogotá</h2>
+        <div class="footer-channels"><a href="tel:+573012669975">+57 301 266 9975</a><a href="mailto:contacto@origenpasionycafe.com">Escríbenos por correo</a></div>
+        <nav class="footer-social" aria-label="Redes sociales">${socialLinks.join('')}</nav>
+      </div>
+      <nav class="footer-explore" aria-label="Navegación al pie">
+        <h2>Explorar</h2>
+        <div class="footer-links">${links.join('')}<a href="/catalogo.pdf" type="application/pdf" target="_blank" rel="noopener noreferrer" aria-label="Ver catálogo en PDF (se abre en otra pestaña)">Catálogo (PDF)</a>${switchLink}</div>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <div class="footer-signature"><a href="${items[0][0]}" aria-label="Origen, Pasión y Café — Volver al inicio"><img src="/img/logo-web-240.webp" width="240" height="106" loading="lazy" alt="Origen, Pasión y Café" class="footer-logo"></a><span>© 2026 Origen, Pasión y Café</span></div>
+      <div class="footer-preferences"><a href="/privacidad/">Privacidad</a><button class="privacy-settings" type="button" data-privacy-settings>Preferencias de privacidad</button></div>
+    </div>
+  </footer>`;
+  return html.replace(/<footer class="site-footer"(?: id="pie")?>[\s\S]*?<\/footer>/, footer);
 }
 function translate(html) {
   // Traduce texto y atributos accesibles; conserva IDs y valores internos del formulario.
@@ -53,6 +89,8 @@ function translate(html) {
 }
 function metadata(html, page, english) {
   const i = english ? 1 : 0, url = origin + (english ? page.en : page.es), lang = english ? 'en' : 'es-CO';
+  // Same-document links retain the current selection when the locale URL has a query.
+  html = html.replaceAll('href="' + (english ? page.en : page.es) + '#', 'href="#');
   html = html.replace(/<html lang="[^"]+">/, `<html lang="${lang}">`)
     .replace(/<title>.*?<\/title>/, `<title>${page.titles[i]}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${page.descriptions[i]}">`)
@@ -90,6 +128,10 @@ function metadata(html, page, english) {
 }
 for (const page of pages) {
   let spanish = sharedNavigation(fs.readFileSync(path.join(root,page.file),'utf8'), page);
+  if (page.es === '/') {
+    spanish = spanish.replace(/(<div class="brew-drawing" data-illustration="(\/img\/v60-origen\.svg)"[^>]*>)[\s\S]*?(<\/div>)/, (_, open, source, close) =>
+      open + '\n' + fs.readFileSync(path.join(root, source.slice(1)), 'utf8').trim() + '\n      ' + close);
+  }
   const english = translate(spanish)
     .replace(/href="(\/[^"\s]*)"/g,(all,href)=>{
       const [pathname,...fragment]=href.split('#');
@@ -98,7 +140,7 @@ for (const page of pages) {
     })
     .replace(/<nav class="language-switch"[\s\S]*?<\/nav>/, languageControl(page, true))
     .replace(/href="https:\/\/wa.me\/573012669975\?text=[^"]+"/g,()=> {
-      const message = page.business ? 'Hello, I’d like a coffee proposal for my organisation.' : 'Hello, I’d like to ask about coffee and experiences at Origen, Pasión y Café.';
+      const message = page.business ? 'Hello, I’d like a quote for coffee services for my organisation or event.' : 'Hello, I’d like to ask about coffee and experiences at Origen, Pasión y Café.';
       return 'href="https://wa.me/573012669975?text='+encodeURIComponent(message)+'"';
     });
   fs.mkdirSync(path.dirname(path.join(root,page.enFile)),{recursive:true});
