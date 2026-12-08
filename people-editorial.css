@@ -72,7 +72,7 @@
 }
 .brew-playback:hover { text-decoration: underline; text-underline-offset: .2em; }
 .brew-playback:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
-.motion-ready :is(.brew-stream, .brew-drip, .brew-ripple) { opacity: 0; }
+.motion-ready :is(.brew-drip, .brew-ripple) { opacity: 0; }
 .brew-art {
   position: absolute;
   inset: 0;

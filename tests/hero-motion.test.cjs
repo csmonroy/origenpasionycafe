@@ -8,7 +8,10 @@ const source = fs.readFileSync(path.join(__dirname, '../hero-motion.js'), 'utf8'
 const svg = fs.readFileSync(path.join(__dirname, '../img/v60-origen.svg'), 'utf8');
 const classNames = [...svg.matchAll(/\bclass="([^"]+)"/g)].flatMap(match => match[1].split(/\s+/));
 
-function setup({ touch = false, reduced = false, business = false, legacyMedia = false, observer = true, webAnimations = true } = {}) {
+function setup({
+  touch = false, reduced = false, business = false, legacyMedia = false, observer = true,
+  webAnimations = true, top = 0, hidden = false, lang = 'es', storage = new Map()
+} = {}) {
   const parts = new Map();
   const animations = [];
   const frames = new Map();
@@ -32,7 +35,7 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
       style: { removeProperty(name) { delete this[name]; } },
       setAttribute(name, value) { this[name] = value; },
       animate(keyframes, options) {
-        const animation = { selector, keyframes, options, playState: 'running', cancel() { this.playState = 'idle'; } };
+        const animation = { selector, index, keyframes, options, playState: 'running', cancel() { this.playState = 'idle'; } };
         animations.push(animation);
         return animation;
       }
@@ -48,7 +51,7 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
     add(name) { frameClasses.add(name); },
     remove(name) { frameClasses.delete(name); }
   };
-  const rect = { left: 0, top: 0, width: 620, height: 510, right: 620, bottom: 510 };
+  const rect = { left: 0, top, width: 620, height: 510, right: 620, bottom: top + 510 };
   frame.getBoundingClientRect = () => rect;
   frame.closest = () => business ? null : ritual;
   frame.firstElementChild = element('photo');
@@ -62,24 +65,37 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
   };
   const list = Object.assign(element('tabs'), { querySelectorAll: () => [element('coffeeTab'), element('tastingTab')] });
   const document = Object.assign(new EventTarget(), {
-    hidden: false, documentElement: { lang: 'es' }, createElement: () => element('setting'),
+    hidden, documentElement: { lang }, createElement: () => element('setting'),
     querySelector: selector => selector === '.footer-preferences' ? null : frame
   });
   class IntersectionObserver {
     constructor(callback) { intersection = callback; }
     observe() {}
   }
-  const media = Object.assign(new EventTarget(), { matches: reduced });
-  if (legacyMedia) {
-    media.addListener = listener => EventTarget.prototype.addEventListener.call(media, 'change', listener);
-    media.addEventListener = undefined;
+  function mediaQuery(matches) {
+    const result = Object.assign(new EventTarget(), { matches });
+    if (legacyMedia) {
+      result.addListener = listener => EventTarget.prototype.addEventListener.call(result, 'change', listener);
+      result.addEventListener = undefined;
+    }
+    return result;
   }
+  const media = mediaQuery(reduced);
+  const queries = new Map([
+    ['(prefers-reduced-motion: reduce)', media],
+    ['(hover: hover) and (pointer: fine)', mediaQuery(!touch)]
+  ]);
   const window = Object.assign(new EventTarget(), {
-    innerWidth: 1024, innerHeight: 768, matchMedia: () => media, setTimeout, clearTimeout
+    innerWidth: 1024, innerHeight: 768, matchMedia: query => queries.get(query), setTimeout, clearTimeout
   });
   if (observer) window.IntersectionObserver = IntersectionObserver;
   vm.runInNewContext(source, {
-    document, window, IntersectionObserver, setTimeout, clearTimeout, sessionStorage: { getItem: () => null },
+    document, window, IntersectionObserver, setTimeout, clearTimeout,
+    sessionStorage: {
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key)
+    },
     requestAnimationFrame(callback) { frames.set(++frameId, callback); return frameId; },
     cancelAnimationFrame(id) { frames.delete(id); }
   });
@@ -108,8 +124,8 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
         callback();
       }
     },
-    pours() { return animations.filter(animation => animation.selector === '.brew-stream').length; },
-    isPouring() { return animations.some(animation => animation.selector === '.brew-stream' && animation.playState === 'running'); }
+    pours() { return animations.filter(animation => animation.selector === '.brew-orbit' && animation.index === 0).length; },
+    isPouring() { return animations.some(animation => animation.selector === '.brew-orbit' && animation.playState === 'running'); }
   };
 }
 
@@ -188,7 +204,7 @@ test('a horizontal touch swipe still changes tabs and a vertical swipe leaves th
 });
 
 test('touch shows running water throughout a continuous automatic cycle while the illustration is visible', () => {
-  const page = setup({ touch: true });
+  const page = setup({ touch: true, top: 900 });
   page.intersect(.19);
   assert.equal(page.pours(), 0);
   page.intersect(.25);
@@ -232,47 +248,91 @@ test('a visible V60 resumes after a tab switch and respects the motion toggle', 
   assert.equal(page.pours(), 4, 'enabling motion restarts the visible illustration');
 });
 
-test('reduced motion leaves the V60 still on desktop and touch until the visitor enables playback', () => {
+test('autoplay starts on the first visible render without waiting for the intersection observer', () => {
   for (const touch of [false, true]) {
-    const page = setup({ touch, reduced: true });
+    const page = setup({ touch });
+    assert.equal(page.pours(), 1, 'no observer callback or pointer interaction has fired');
     page.intersect(1);
-    page.pointer('pointerenter', 120, 80);
-    page.pointer('pointermove', 470, 390);
-    page.setHidden(true);
-    page.setHidden(false);
-    assert.equal(page.pours(), 0);
-    assert.deepEqual(page.inlineTransforms(), []);
-    const playback = page.element('.brew-playback');
-    assert.equal(playback.hidden, false);
-    assert.equal(playback.textContent, 'Reproducir animación');
-    playback.dispatchEvent(new Event('click'));
-    assert.equal(page.isPouring(), true);
-    assert.equal(playback.textContent, 'Pausar animación');
-    assert.equal(page.element('setting')['aria-pressed'], 'true');
-    playback.dispatchEvent(new Event('click'));
-    assert.equal(page.isPouring(), false);
-    assert.equal(page.element('setting')['aria-pressed'], 'false');
-    assert.equal(page.pendingTimers(), 0);
+    assert.equal(page.pours(), 1, 'the first callback does not restart the pour');
+    const offscreen = setup({ touch, top: 900 });
+    assert.equal(offscreen.pours(), 0);
+    offscreen.scrollDrawingTo(100);
+    offscreen.intersect(1);
+    assert.equal(offscreen.isPouring(), true);
+    const background = setup({ touch, hidden: true });
+    assert.equal(background.pours(), 0);
+    background.setHidden(false);
+    assert.equal(background.isPouring(), true);
   }
 });
 
-test('explicitly pausing playback blocks both mouse input and autoplay', () => {
-  for (const reduced of [true, false]) {
-    const page = setup({ reduced });
-    page.intersect(1);
-    const playback = page.element('.brew-playback');
-    if (reduced) playback.dispatchEvent(new Event('click'));
-    playback.dispatchEvent(new Event('click'));
-    page.pointer('pointerenter', 120, 80);
-    page.pointer('pointermove', 520, 240);
-    assert.equal(page.isPouring(), false);
-    assert.equal(page.pours(), 1, 'the disabled animation ignores further motion');
-    assert.equal(page.pendingTimers(), 0);
-  }
+test('a fine pointer with reduced motion autoplays a smaller, slower orbit without user input', () => {
+  const normal = setup();
+  const gentle = setup({ reduced: true });
+  assert.equal(gentle.pours(), 1);
+  assert.ok(gentle.animations.every(animation => animation.selector === '.brew-orbit'));
+  assert.deepEqual(gentle.animations[0].keyframes, gentle.animations[1].keyframes);
+  const orbit = page => page.animations.find(animation => animation.selector === '.brew-orbit');
+  const extent = animation => Math.max(...animation.keyframes.map(frame => Math.hypot(...coordinates(frame.transform))));
+  assert.ok(extent(orbit(gentle)) > 0);
+  assert.ok(extent(orbit(gentle)) < extent(orbit(normal)));
+  assert.ok(orbit(gentle).options.duration > orbit(normal).options.duration);
+  gentle.pointer('pointermove', 470, 390);
+  assert.equal(gentle.pours(), 1);
+  assert.deepEqual(gentle.inlineTransforms(), []);
+  assert.equal(gentle.element('.brew-playback').textContent, 'Pausar animación');
+});
+
+test('touch with reduced motion waits for the visitor to enable playback', () => {
+  const page = setup({ touch: true, reduced: true });
+  page.intersect(1);
+  page.pointer('pointerenter', 120, 80);
+  page.pointer('pointermove', 470, 390);
+  page.setHidden(true);
+  page.setHidden(false);
+  assert.equal(page.pours(), 0);
+  const playback = page.element('.brew-playback');
+  assert.equal(playback.hidden, false);
+  assert.equal(playback.textContent, 'Reproducir animación');
+  playback.dispatchEvent(new Event('click'));
+  assert.equal(page.isPouring(), true);
+  assert.ok(page.animations.some(animation => animation.selector === '.brew-stream'),
+    'explicit playback on touch starts the full pour');
+  assert.equal(playback.textContent, 'Pausar animación');
+  assert.equal(page.element('setting')['aria-pressed'], 'true');
+  playback.dispatchEvent(new Event('click'));
+  assert.equal(page.isPouring(), false);
+  assert.equal(page.element('setting')['aria-pressed'], 'false');
+});
+
+test('an explicit pause survives pointer input, system changes and navigation between languages', () => {
+  const storage = new Map();
+  const spanish = setup({ storage });
+  spanish.element('.brew-playback').dispatchEvent(new Event('click'));
+  spanish.systemMotion(true);
+  spanish.systemMotion(false);
+  spanish.pointer('pointermove', 520, 240);
+  assert.equal(spanish.pours(), 1);
+  assert.equal(spanish.isPouring(), false);
+  const english = setup({ lang: 'en', storage, reduced: true });
+  assert.equal(english.pours(), 0);
+  assert.equal(english.element('.brew-playback').textContent, 'Play animation');
+  english.systemMotion(false);
+  assert.equal(english.pours(), 0);
+  english.element('.brew-playback').dispatchEvent(new Event('click'));
+  assert.equal(english.isPouring(), true);
+  assert.equal(setup({ storage }).isPouring(), true);
+});
+
+test('existing session preferences apply before the first autoplay decision', () => {
+  const paused = setup({ storage: new Map([['origen-photo-effects', 'off']]) });
+  assert.equal(paused.pours(), 0);
+  const enabled = setup({ touch: true, reduced: true, storage: new Map([['origen-photo-effects', 'on']]) });
+  assert.equal(enabled.isPouring(), true);
 });
 
 test('legacy media query listeners keep the tabs working and respect live motion preferences', () => {
-  const page = setup({ legacyMedia: true });
+  const page = setup({ legacyMedia: true, touch: true });
   page.intersect(1);
   assert.equal(page.pours(), 1);
   page.systemMotion(true);

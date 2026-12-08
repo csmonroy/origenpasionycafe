@@ -3,10 +3,12 @@
   if (!frame) return;
   const ritual = frame.closest('.ritual');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const desktopPointer = window.matchMedia('(hover: hover) and (pointer: fine)');
   const key = 'origen-photo-effects';
   let preference;
   try { preference = sessionStorage.getItem(key); } catch {}
   let enabled;
+  let gentlePour = false;
   let inView = false;
   let animations = [];
   const canAnimate = Boolean(ritual && frame.querySelector('.brew-stream')?.animate);
@@ -56,7 +58,12 @@
     : (english ? 'Photo motion' : 'Movimiento de fotos');
   document.querySelector('.footer-preferences')?.append(setting);
   function applyPreference() {
-    enabled = preference === 'on' || (preference !== 'off' && !reduced.matches);
+    const gentle = Boolean(ritual && reduced.matches && desktopPointer.matches);
+    enabled = preference === 'on' || (preference !== 'off' && (!reduced.matches || gentle));
+    if (gentle !== gentlePour) {
+      gentlePour = gentle;
+      stopPour();
+    }
     setting.setAttribute('aria-pressed', String(enabled));
     if (playback && canAnimate) {
       playback.textContent = enabled
@@ -75,13 +82,10 @@
   }
   setting.addEventListener('click', toggleMotion);
   playback?.addEventListener('click', toggleMotion);
-  function systemMotionChanged() {
-    preference = null;
-    try { sessionStorage.removeItem(key); } catch {}
-    applyPreference();
+  for (const media of ritual ? [reduced, desktopPointer] : [reduced]) {
+    if (media.addEventListener) media.addEventListener('change', applyPreference);
+    else media.addListener(applyPreference);
   }
-  if (reduced.addEventListener) reduced.addEventListener('change', systemMotionChanged);
-  else reduced.addListener(systemMotionChanged);
   applyPreference();
 
   if (!ritual) return;
@@ -109,7 +113,8 @@
     }
   }
   function startPour() {
-    const duration = 5400;
+    const duration = gentlePour ? 8200 : 5400;
+    const radiusScale = gentlePour ? .55 : 1;
     function animate(selector, frames, repeats = 1) {
       for (const part of frame.querySelectorAll(selector)) {
         animations.push(part.animate(frames, {
@@ -118,15 +123,16 @@
         }));
       }
     }
+    animate('.brew-orbit', path.map(point => ({
+      transform: 'translate(' + (point.x * radiusScale).toFixed(3) + 'px,' + (point.y * radiusScale).toFixed(3) + 'px)',
+      offset: point.distance / distance
+    })));
+    if (gentlePour) return;
     animate('.brew-kettle', [
       { transform: 'rotate(-2.5deg)', easing: 'ease-in-out' },
       { transform: 'rotate(-3.5deg)', easing: 'ease-in-out' },
       { transform: 'rotate(-2.5deg)' }
     ]);
-    animate('.brew-orbit', path.map(point => ({
-      transform: 'translate(' + point.x.toFixed(3) + 'px,' + point.y.toFixed(3) + 'px)',
-      offset: point.distance / distance
-    })));
     animate('.brew-stream', [
       { opacity: .88, easing: 'ease-in-out' }, { opacity: 1, easing: 'ease-in-out' }, { opacity: .88 }
     ], 4);
@@ -149,22 +155,23 @@
       inView = ratio >= .25;
       playWhenVisible();
     };
+    const measureVisibility = () => {
+      const rect = frame.getBoundingClientRect();
+      const width = Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0));
+      const height = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+      updateVisibility(rect.width && rect.height ? width * height / (rect.width * rect.height) : 0);
+    };
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(([entry]) => {
         updateVisibility(entry.intersectionRatio);
       }, { threshold: .25 }).observe(frame);
     } else {
-      const measureVisibility = () => {
-        const rect = frame.getBoundingClientRect();
-        const width = Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0));
-        const height = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
-        updateVisibility(rect.width && rect.height ? width * height / (rect.width * rect.height) : 0);
-      };
       window.addEventListener('scroll', measureVisibility, { passive: true });
       window.addEventListener('resize', measureVisibility);
-      measureVisibility();
     }
-    document.addEventListener('visibilitychange', playWhenVisible);
+    window.addEventListener('pageshow', measureVisibility);
+    document.addEventListener('visibilitychange', measureVisibility);
+    measureVisibility();
   }
   const list = ritual.querySelector('.ritual-choices');
   const choices = [...list.querySelectorAll('a')];
