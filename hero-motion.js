@@ -2,84 +2,50 @@
   const frame = document.querySelector('.brew-drawing, .business-photo-frame');
   if (!frame) return;
   const ritual = frame.closest('.ritual');
-  const plane = ritual ? frame.querySelector('.brew-gesture') : frame.firstElementChild;
-  const waterHeight = frame.querySelector('.brew-water-height');
-  const impact = frame.querySelector('.brew-impact');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const key = 'origen-photo-effects';
   let preference;
   try { preference = sessionStorage.getItem(key); } catch {}
   let enabled;
-  let bounds;
-  let tick = 0;
-  let x = 0;
-  let y = 0;
   let inView = false;
-  let guiding = false;
   let animations = [];
   const canAnimate = Boolean(ritual && frame.querySelector('.brew-stream')?.animate);
 
-  function reset() {
-    cancelAnimationFrame(tick);
-    tick = 0;
-    bounds = undefined;
-    if (guiding) {
-      guiding = false;
-      if (!enabled) stopPour();
-      frame.classList.remove('is-guiding');
-      waterHeight.style.removeProperty('transform');
-      impact.style.removeProperty('transform');
+  function bindPhotoMotion() {
+    const photo = frame.firstElementChild;
+    let bounds;
+    let tick = 0;
+    let x = 0;
+    let y = 0;
+    function reset() {
+      cancelAnimationFrame(tick);
+      tick = 0;
+      bounds = undefined;
+      photo?.style.removeProperty('transform');
     }
-    plane?.style.removeProperty('transform');
+    function paint() {
+      tick = 0;
+      const u = Math.min(1, Math.max(0, (x - bounds.left) / bounds.width));
+      const v = Math.min(1, Math.max(0, (y - bounds.top) / bounds.height));
+      const dx = Math.round(16 * (.5 - u));
+      const dy = Math.round(12 * (.5 - v));
+      photo.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+    }
+    frame.addEventListener('pointermove', event => {
+      if (!enabled || !photo || document.hidden || event.pointerType !== 'mouse') return;
+      if (!bounds) bounds = frame.getBoundingClientRect();
+      x = event.clientX;
+      y = event.clientY;
+      if (!tick) tick = requestAnimationFrame(paint);
+    }, { passive: true });
+    frame.addEventListener('pointerleave', reset);
+    window.addEventListener('resize', reset);
+    window.addEventListener('scroll', () => { if (bounds) reset(); }, { passive: true });
+    window.addEventListener('blur', reset);
+    return reset;
   }
 
-  function paint() {
-    tick = 0;
-    const u = Math.min(1, Math.max(0, (x - bounds.left) / bounds.width));
-    const v = Math.min(1, Math.max(0, (y - bounds.top) / bounds.height));
-    if (ritual) {
-      // Follow closely over the cone, then ease the range towards the edge of the artwork.
-      const across = u - .41;
-      const down = v - .39;
-      const dx = 27 * Math.tanh(across * 10) + 24 * across;
-      const dy = 8 * Math.tanh(down * 7) + 26 * down;
-      const bedY = dy * .12 - dx * .06;
-      // The drawn stream spans 87 SVG units from the spout to the coffee bed.
-      waterHeight.style.transform = 'scaleY(' + (87 + bedY - dy) / 87 + ')';
-      impact.style.transform = 'translate(' + dx + 'px,' + bedY + 'px)';
-      plane.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-      return;
-    }
-    const dx = Math.round(16 * (.5 - u));
-    const dy = Math.round(12 * (.5 - v));
-    plane.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
-  }
-
-  function follow(event) {
-    if (!plane || document.hidden || event.pointerType !== 'mouse') return;
-    const manualPour = ritual && preference !== 'off' && event.type === 'pointermove';
-    if (!enabled && !manualPour) return;
-    if (ritual && (!waterHeight || !impact || (canAnimate && !inView))) return;
-    if (ritual && (!guiding || !animations.length)) {
-      if (!guiding) frame.classList.add('is-guiding');
-      guiding = true;
-      if (canAnimate && !animations.length) {
-        frame.classList.add('mouse-pour');
-        startPour();
-      }
-    }
-    if (!bounds) bounds = frame.getBoundingClientRect();
-    x = event.clientX;
-    y = event.clientY;
-    if (!tick) tick = requestAnimationFrame(paint);
-  }
-  if (ritual) frame.addEventListener('pointerenter', follow, { passive: true });
-  frame.addEventListener('pointermove', follow, { passive: true });
-  frame.addEventListener('pointerleave', reset);
-  window.addEventListener('resize', reset);
-  window.addEventListener('scroll', () => { if (bounds) reset(); }, { passive: true });
-  window.addEventListener('blur', reset);
-
+  const updateMotion = ritual ? playWhenVisible : bindPhotoMotion();
   const setting = document.createElement('button');
   setting.type = 'button';
   setting.className = 'privacy-settings';
@@ -100,9 +66,7 @@
       if (enabled) frame.classList.add('motion-ready');
       else frame.classList.remove('motion-ready');
     }
-    stopPour();
-    reset();
-    playWhenVisible();
+    updateMotion();
   }
   function toggleMotion() {
     preference = enabled ? 'off' : 'on';
@@ -134,46 +98,38 @@
     path.push({x, y, distance});
   }
   function stopPour() {
-    if (animations.length) animations[0].onfinish = null;
     animations.forEach(animation => animation.cancel());
     animations = [];
   }
   function playWhenVisible() {
-    if (!canAnimate || !inView || document.hidden) {
-      reset();
+    if (!enabled || !canAnimate || !inView || document.hidden) {
       stopPour();
-    } else if (enabled && !animations.length) {
+    } else if (!animations.length) {
       startPour();
-    } else if (!enabled && !guiding) {
-      stopPour();
     }
   }
   function startPour() {
     const duration = 5400;
-    const orbitY = enabled ? 0 : path[0].y;
-    const restingTilt = enabled ? 'rotate(-2.5deg)' : 'rotate(0deg)';
     function animate(selector, frames, repeats = 1) {
       for (const part of frame.querySelectorAll(selector)) {
         animations.push(part.animate(frames, {
           duration: duration / repeats,
-          iterations: enabled ? Infinity : repeats
+          iterations: Infinity
         }));
       }
     }
     animate('.brew-kettle', [
-      { transform: restingTilt, easing: 'ease-in-out' },
+      { transform: 'rotate(-2.5deg)', easing: 'ease-in-out' },
       { transform: 'rotate(-3.5deg)', easing: 'ease-in-out' },
-      { transform: restingTilt }
+      { transform: 'rotate(-2.5deg)' }
     ]);
     animate('.brew-orbit', path.map(point => ({
-      transform: 'translate(' + point.x.toFixed(3) + 'px,' + (point.y - orbitY).toFixed(3) + 'px)',
+      transform: 'translate(' + point.x.toFixed(3) + 'px,' + point.y.toFixed(3) + 'px)',
       offset: point.distance / distance
     })));
-    animate('.brew-stream', enabled ? [
+    animate('.brew-stream', [
       { opacity: .88, easing: 'ease-in-out' }, { opacity: 1, easing: 'ease-in-out' }, { opacity: .88 }
-    ] : [
-      { opacity: .88 }, { opacity: 1, offset: .15 }, { opacity: .95, offset: .94 }, { opacity: 0 }
-    ], enabled ? 4 : 1);
+    ], 4);
     animate('.brew-ripple', [
       { opacity: 0, transform: 'scale(.72)' }, { opacity: .95, offset: .3 },
       { opacity: 0, transform: 'scale(1.1)' }
@@ -187,7 +143,6 @@
       { transform: 'scaleY(.985)', easing: 'ease-in-out' },
       { transform: 'scaleY(1)' }
     ], 2);
-    if (!enabled) animations[0].onfinish = stopPour;
   }
   if (canAnimate) {
     const updateVisibility = ratio => {
@@ -245,7 +200,7 @@
     });
   });
   frame.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (event.pointerType === 'mouse' || !event.isPrimary || event.button !== 0) return;
     press = { id: event.pointerId, x: event.clientX, y: event.clientY };
     frame.setPointerCapture?.(event.pointerId);
   });

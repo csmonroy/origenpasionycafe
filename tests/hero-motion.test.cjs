@@ -87,6 +87,9 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
   return {
     element,
     animations,
+    inlineTransforms() {
+      return [...parts.values()].map(part => part.style.transform).filter(Boolean);
+    },
     scrollDrawingTo(top) {
       rect.top = top;
       rect.bottom = top + rect.height;
@@ -98,7 +101,7 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
     intersect(ratio) { intersection([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]); },
     pointer(type, x, y) {
       frame.dispatchEvent(Object.assign(new Event(type), {
-        pointerType: touch ? 'touch' : 'mouse', isPrimary: true, clientX: x, clientY: y
+        pointerType: touch ? 'touch' : 'mouse', pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y
       }));
       for (const [id, callback] of [...frames]) {
         frames.delete(id);
@@ -106,15 +109,7 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
       }
     },
     pours() { return animations.filter(animation => animation.selector === '.brew-stream').length; },
-    isPouring() { return animations.some(animation => animation.selector === '.brew-stream' && animation.playState === 'running'); },
-    finishFiniteAnimations() {
-      for (const animation of animations) {
-        if (animation.playState === 'running' && animation.options.iterations !== Infinity) {
-          animation.playState = 'finished';
-          animation.onfinish?.();
-        }
-      }
-    }
+    isPouring() { return animations.some(animation => animation.selector === '.brew-stream' && animation.playState === 'running'); }
   };
 }
 
@@ -124,14 +119,9 @@ function coordinates(transform) {
   return [Number(match[1]), Number(match[2])];
 }
 
-function translation(part) {
-  return coordinates(part.style.transform);
-}
-
-test('the spout and the impact stay on the same smoothly closed orbit around the pointer', () => {
+test('the spout and the impact stay on the same smoothly closed automatic orbit', () => {
   const page = setup();
   page.intersect(1);
-  page.pointer('pointermove', 420, 320);
   const orbits = page.animations.filter(animation => animation.selector === '.brew-orbit');
   assert.equal(orbits.length, 2);
   assert.deepEqual(orbits[0].keyframes, orbits[1].keyframes);
@@ -162,30 +152,39 @@ test('the spout and the impact stay on the same smoothly closed orbit around the
   assert.ok(Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys));
   const turns = points.slice(1).some(([x, y], i) => points[i][0] * y !== points[i][1] * x);
   assert.ok(turns, 'the pour travels around the center instead of tracing a straight line');
-  assert.notDeepEqual(translation(page.element('.brew-gesture')), [0, 0]);
 });
 
-test('moving into, around and back over the V60 guides the running pour without restarting it', () => {
+test('the automatic pour keeps its course and the selected tab during mouse movement and dragging', () => {
   const page = setup();
   page.intersect(1);
-  const initial = page.pours();
-  assert.equal(initial, 1);
-  page.pointer('pointerenter', 200, 150);
-  page.pointer('pointermove', 200, 150);
-  assert.equal(page.pours(), initial);
-  const [left, top] = translation(page.element('.brew-gesture'));
+  const count = page.animations.length;
+  const transforms = page.inlineTransforms();
+  const drag = [
+    ['pointerenter', 140, 120], ['pointerdown', 140, 120], ['pointermove', 475, 140],
+    ['pointerup', 475, 140], ['pointerleave', 621, 510]
+  ];
+  for (const [type, x, y] of drag) {
+    page.pointer(type, x, y);
+    assert.deepEqual(page.inlineTransforms(), transforms);
+    assert.equal(page.animations.length, count);
+    assert.equal(page.isPouring(), true);
+    assert.equal(page.element('coffeeTab')['aria-selected'], 'true');
+  }
+});
 
-  page.pointer('pointermove', 375, 305);
-  page.pointer('pointermove', 420, 335);
-  const [right, bottom] = translation(page.element('.brew-gesture'));
-  assert.ok(right > left && bottom > top);
-  assert.equal(page.pours(), initial);
-  page.pointer('pointerleave', 621, 510);
-  assert.equal(page.isPouring(), true);
-  page.pointer('pointerenter', 300, 220);
-  page.pointer('pointermove', 300, 220);
-  assert.equal(page.pours(), initial);
-  assert.equal(page.pendingTimers(), 0);
+test('a horizontal touch swipe still changes tabs and a vertical swipe leaves the tab selected', () => {
+  const page = setup({ touch: true });
+  page.intersect(1);
+  page.pointer('pointerdown', 400, 140);
+  page.pointer('pointerup', 210, 150);
+  assert.equal(page.element('tastingTab')['aria-selected'], 'true');
+  page.pointer('pointerdown', 210, 200);
+  page.pointer('pointerup', 220, 310);
+  assert.equal(page.element('tastingTab')['aria-selected'], 'true');
+  page.pointer('pointerdown', 210, 150);
+  page.pointer('pointerup', 400, 140);
+  assert.equal(page.element('coffeeTab')['aria-selected'], 'true');
+  assert.equal(page.pours(), 1);
 });
 
 test('touch shows running water throughout a continuous automatic cycle while the illustration is visible', () => {
@@ -197,13 +196,11 @@ test('touch shows running water throughout a continuous automatic cycle while th
   page.pointer('pointermove', 360, 280);
   page.intersect(.8);
   assert.equal(page.pours(), 1);
-  assert.ok(!page.element('.brew-gesture').style.transform);
   for (const animation of page.animations) {
     assert.equal(animation.options.iterations, Infinity, animation.selector + ' must keep looping');
   }
   const stream = page.animations.find(animation => animation.selector === '.brew-stream');
   assert.ok(stream.keyframes.every(frame => Number(frame.opacity) > 0), 'water stays visible across the seam');
-  page.finishFiniteAnimations();
   assert.equal(page.isPouring(), true);
   assert.equal(page.pendingTimers(), 0);
   page.intersect(.18);
@@ -235,93 +232,28 @@ test('a visible V60 resumes after a tab switch and respects the motion toggle', 
   assert.equal(page.pours(), 4, 'enabling motion restarts the visible illustration');
 });
 
-test('with reduced motion, a mouse move guides a single pour without starting autoplay', () => {
-  const page = setup({ reduced: true });
-  page.intersect(1);
-  page.pointer('pointerenter', 120, 80);
-  assert.equal(page.pours(), 0);
-  assert.ok(!page.element('.brew-gesture').style.transform);
-  page.pointer('pointermove', 200, 150);
-  const [left, top] = translation(page.element('.brew-gesture'));
-  page.pointer('pointermove', 470, 390);
-  const [right, bottom] = translation(page.element('.brew-gesture'));
-  assert.ok(right > left && bottom > top);
-  assert.equal(page.pours(), 1);
-  for (const orbit of page.animations.filter(animation => animation.selector === '.brew-orbit')) {
-    assert.equal(Math.hypot(...coordinates(orbit.keyframes[0].transform)), 0);
-    assert.equal(Math.hypot(...coordinates(orbit.keyframes.at(-1).transform)), 0);
+test('reduced motion leaves the V60 still on desktop and touch until the visitor enables playback', () => {
+  for (const touch of [false, true]) {
+    const page = setup({ touch, reduced: true });
+    page.intersect(1);
+    page.pointer('pointerenter', 120, 80);
+    page.pointer('pointermove', 470, 390);
+    page.setHidden(true);
+    page.setHidden(false);
+    assert.equal(page.pours(), 0);
+    assert.deepEqual(page.inlineTransforms(), []);
+    const playback = page.element('.brew-playback');
+    assert.equal(playback.hidden, false);
+    assert.equal(playback.textContent, 'Reproducir animación');
+    playback.dispatchEvent(new Event('click'));
+    assert.equal(page.isPouring(), true);
+    assert.equal(playback.textContent, 'Pausar animación');
+    assert.equal(page.element('setting')['aria-pressed'], 'true');
+    playback.dispatchEvent(new Event('click'));
+    assert.equal(page.isPouring(), false);
+    assert.equal(page.element('setting')['aria-pressed'], 'false');
+    assert.equal(page.pendingTimers(), 0);
   }
-  const kettle = page.animations.find(animation => animation.selector === '.brew-kettle');
-  assert.equal(kettle.keyframes[0].transform, 'rotate(0deg)');
-  assert.equal(kettle.keyframes.at(-1).transform, 'rotate(0deg)');
-  const stream = page.animations.find(animation => animation.selector === '.brew-stream');
-  assert.ok(stream.keyframes.at(-2).opacity > 0);
-  assert.equal(stream.keyframes.at(-1).opacity, 0);
-  page.finishFiniteAnimations();
-  assert.equal(page.isPouring(), false);
-  assert.equal(page.pendingTimers(), 0);
-  page.intersect(1);
-  assert.equal(page.pours(), 1, 'finishing a manual gesture never enables autoplay');
-  page.pointer('pointermove', 363, 210);
-  assert.equal(page.pours(), 2);
-  page.pointer('pointerleave', 621, 510);
-  assert.equal(page.isPouring(), false);
-  assert.ok(!page.element('.brew-gesture').style.transform);
-  assert.equal(page.pendingTimers(), 0);
-});
-
-test('enabling playback during a reduced-motion gesture switches to a single continuous pour', () => {
-  const page = setup({ reduced: true });
-  page.intersect(1);
-  page.pointer('pointermove', 300, 220);
-  assert.equal(page.isPouring(), true);
-  const manual = [...page.animations];
-  page.element('.brew-playback').dispatchEvent(new Event('click'));
-  page.finishFiniteAnimations();
-  assert.ok(manual.every(animation => animation.playState !== 'running'));
-  const running = page.animations.filter(animation => animation.playState === 'running');
-  assert.equal(running.filter(animation => animation.selector === '.brew-stream').length, 1);
-  assert.ok(running.every(animation => animation.options.iterations === Infinity));
-  assert.equal(page.pendingTimers(), 0);
-});
-
-test('a reduced-motion pour stops when hidden and waits for fresh input after returning', () => {
-  const page = setup({ reduced: true });
-  page.intersect(1);
-  page.pointer('pointermove', 200, 150);
-  assert.equal(page.isPouring(), true);
-  page.setHidden(true);
-  assert.equal(page.isPouring(), false);
-  page.pointer('pointermove', 350, 205);
-  page.setHidden(false);
-  assert.equal(page.pours(), 1);
-  page.pointer('pointermove', 410, 230);
-  assert.equal(page.pours(), 2);
-  page.intersect(.15);
-  assert.equal(page.isPouring(), false);
-  page.intersect(1);
-  assert.equal(page.pours(), 2);
-  assert.equal(page.pendingTimers(), 0);
-});
-
-test('a touch device with reduced motion stays still until playback is explicitly enabled', () => {
-  const page = setup({ touch: true, reduced: true });
-  page.intersect(1);
-  page.pointer('pointerenter', 120, 80);
-  page.pointer('pointermove', 470, 390);
-  assert.equal(page.pours(), 0);
-  assert.ok(!page.element('.brew-gesture').style.transform);
-  const playback = page.element('.brew-playback');
-  assert.equal(playback.hidden, false);
-  assert.equal(playback.textContent, 'Reproducir animación');
-  playback.dispatchEvent(new Event('click'));
-  assert.equal(page.isPouring(), true);
-  assert.equal(playback.textContent, 'Pausar animación');
-  assert.equal(page.element('setting')['aria-pressed'], 'true');
-  playback.dispatchEvent(new Event('click'));
-  assert.equal(page.isPouring(), false);
-  assert.equal(page.element('setting')['aria-pressed'], 'false');
-  assert.equal(page.pendingTimers(), 0);
 });
 
 test('explicitly pausing playback blocks both mouse input and autoplay', () => {
@@ -336,7 +268,6 @@ test('explicitly pausing playback blocks both mouse input and autoplay', () => {
     assert.equal(page.isPouring(), false);
     assert.equal(page.pours(), 1, 'the disabled animation ignores further motion');
     assert.equal(page.pendingTimers(), 0);
-    assert.ok(!page.element('.brew-gesture').style.transform);
   }
 });
 
@@ -350,14 +281,14 @@ test('legacy media query listeners keep the tabs working and respect live motion
   assert.equal(page.isPouring(), false);
   assert.equal(page.element('setting')['aria-pressed'], 'false');
   page.pointer('pointermove', 210, 160);
-  assert.equal(page.pours(), 2);
+  assert.equal(page.pours(), 1);
   page.pointer('pointerleave', 621, 510);
   assert.equal(page.isPouring(), false);
   page.element('tastingTab').dispatchEvent(new Event('click'));
   assert.equal(page.element('tastingPanel').hidden, false);
   assert.equal(page.element('coffeePanel').hidden, true);
   page.systemMotion(false);
-  assert.equal(page.pours(), 3, 'restoring the system motion preference restarts the visible pour');
+  assert.equal(page.pours(), 2, 'restoring the system motion preference restarts the visible pour');
 });
 
 test('the hero tracks the viewport without an observer and its tabs work without Web Animations', () => {

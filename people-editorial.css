@@ -72,7 +72,7 @@
 }
 .brew-playback:hover { text-decoration: underline; text-underline-offset: .2em; }
 .brew-playback:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
-:is(.motion-ready, .mouse-pour) :is(.brew-stream, .brew-drip, .brew-ripple) { opacity: 0; }
+.motion-ready :is(.brew-stream, .brew-drip, .brew-ripple) { opacity: 0; }
 .brew-art {
   position: absolute;
   inset: 0;
@@ -84,15 +84,7 @@
   user-select: none;
 }
 .brew-kettle { transform-box: view-box; transform-origin: 252px 91px; }
-.brew-water-height { transform-box: view-box; transform-origin: 252px 93px; }
-@media (prefers-reduced-motion: no-preference) {
-  .brew-drawing :is(.brew-gesture, .brew-water-height, .brew-impact) {
-    transition: transform 160ms ease-out;
-  }
-  .brew-drawing.is-guiding :is(.brew-gesture, .brew-water-height, .brew-impact) { transition-duration: 80ms; }
-}
-.brew-stream, .brew-coffee, .brew-ripple { transform-box: fill-box; }
-.brew-stream { transform-origin: center top; }
+.brew-coffee, .brew-ripple { transform-box: fill-box; }
 .brew-coffee { transform-origin: center bottom; }
 .brew-ripple { transform-origin: center; }
 .ritual-details { grid-area: details; align-self: start; min-width: 0; }
