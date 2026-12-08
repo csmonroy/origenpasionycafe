@@ -198,8 +198,49 @@ test('a visible V60 resumes after a tab switch and respects the motion toggle', 
   assert.equal(page.pours(), 4, 'enabling motion restarts the visible illustration');
 });
 
-test('reduced motion keeps the V60 still until playback is explicitly enabled', () => {
+test('with reduced motion, a mouse move guides a single pour without starting autoplay', () => {
   const page = setup({ reduced: true });
+  page.intersect(1);
+  page.pointer('pointerenter', 120, 80);
+  assert.equal(page.pours(), 0);
+  assert.ok(!page.element('.brew-gesture').style.transform);
+  page.pointer('pointermove', 200, 150);
+  const [left, top] = translation(page.element('.brew-gesture'));
+  page.pointer('pointermove', 470, 390);
+  const [right, bottom] = translation(page.element('.brew-gesture'));
+  assert.ok(right > left && bottom > top);
+  assert.equal(page.pours(), 1);
+  page.finish();
+  assert.equal(page.pendingTimers(), 0);
+  page.pointer('pointermove', 363, 210);
+  assert.equal(page.pours(), 2);
+  page.pointer('pointerleave', 621, 510);
+  assert.equal(page.isPouring(), false);
+  assert.ok(!page.element('.brew-gesture').style.transform);
+  assert.equal(page.pendingTimers(), 0);
+});
+
+test('a reduced-motion pour stops when hidden and waits for fresh input after returning', () => {
+  const page = setup({ reduced: true });
+  page.intersect(1);
+  page.pointer('pointermove', 200, 150);
+  assert.equal(page.isPouring(), true);
+  page.setHidden(true);
+  assert.equal(page.isPouring(), false);
+  page.pointer('pointermove', 350, 205);
+  page.setHidden(false);
+  assert.equal(page.pours(), 1);
+  page.pointer('pointermove', 410, 230);
+  assert.equal(page.pours(), 2);
+  page.intersect(.15);
+  assert.equal(page.isPouring(), false);
+  page.intersect(1);
+  assert.equal(page.pours(), 2);
+  assert.equal(page.pendingTimers(), 0);
+});
+
+test('a touch device with reduced motion stays still until playback is explicitly enabled', () => {
+  const page = setup({ touch: true, reduced: true });
   page.intersect(1);
   page.pointer('pointerenter', 120, 80);
   page.pointer('pointermove', 470, 390);
@@ -215,8 +256,23 @@ test('reduced motion keeps the V60 still until playback is explicitly enabled', 
   playback.dispatchEvent(new Event('click'));
   assert.equal(page.isPouring(), false);
   assert.equal(page.element('setting')['aria-pressed'], 'false');
-  page.pointer('pointermove', 520, 240);
-  assert.equal(page.pours(), 1, 'the disabled animation ignores further motion');
+  assert.equal(page.pendingTimers(), 0);
+});
+
+test('explicitly pausing playback blocks both mouse input and autoplay', () => {
+  for (const reduced of [true, false]) {
+    const page = setup({ reduced });
+    page.intersect(1);
+    const playback = page.element('.brew-playback');
+    if (reduced) playback.dispatchEvent(new Event('click'));
+    playback.dispatchEvent(new Event('click'));
+    page.pointer('pointerenter', 120, 80);
+    page.pointer('pointermove', 520, 240);
+    assert.equal(page.isPouring(), false);
+    assert.equal(page.pours(), 1, 'the disabled animation ignores further motion');
+    assert.equal(page.pendingTimers(), 0);
+    assert.ok(!page.element('.brew-gesture').style.transform);
+  }
 });
 
 test('legacy media query listeners keep the tabs working and respect live motion preferences', () => {
@@ -228,11 +284,15 @@ test('legacy media query listeners keep the tabs working and respect live motion
   assert.equal(page.pours(), 1);
   assert.equal(page.isPouring(), false);
   assert.equal(page.element('setting')['aria-pressed'], 'false');
+  page.pointer('pointermove', 210, 160);
+  assert.equal(page.pours(), 2);
+  page.pointer('pointerleave', 621, 510);
+  assert.equal(page.isPouring(), false);
   page.element('tastingTab').dispatchEvent(new Event('click'));
   assert.equal(page.element('tastingPanel').hidden, false);
   assert.equal(page.element('coffeePanel').hidden, true);
   page.systemMotion(false);
-  assert.equal(page.pours(), 2, 'restoring the system motion preference restarts the visible pour');
+  assert.equal(page.pours(), 3, 'restoring the system motion preference restarts the visible pour');
 });
 
 test('the hero tracks the viewport without an observer and its tabs work without Web Animations', () => {
@@ -255,4 +315,7 @@ test('the business photograph responds to the mouse independently of the brewing
   page.pointer('pointermove', 140, 120);
   assert.ok(page.element('photo').style.transform);
   assert.equal(page.pours(), 0);
+  const reduced = setup({ business: true, reduced: true });
+  reduced.pointer('pointermove', 140, 120);
+  assert.ok(!reduced.element('photo').style.transform, 'the photo respects reduced motion');
 });

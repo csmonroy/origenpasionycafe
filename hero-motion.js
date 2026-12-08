@@ -26,6 +26,7 @@
     bounds = undefined;
     if (guiding) {
       guiding = false;
+      if (!enabled) stopPour();
       frame.classList.remove('is-guiding');
       waterHeight.style.removeProperty('transform');
       impact.style.removeProperty('transform');
@@ -56,12 +57,17 @@
   }
 
   function follow(event) {
-    if (!plane || !enabled || document.hidden || event.pointerType !== 'mouse') return;
+    if (!plane || document.hidden || event.pointerType !== 'mouse') return;
+    const manualPour = ritual && preference !== 'off' && event.type === 'pointermove';
+    if (!enabled && !manualPour) return;
     if (ritual && (!waterHeight || !impact || (canAnimate && !inView))) return;
     if (ritual && (!guiding || !animations.length)) {
       if (!guiding) frame.classList.add('is-guiding');
       guiding = true;
-      if (canAnimate) startPour();
+      if (canAnimate) {
+        frame.classList.add('mouse-pour');
+        startPour();
+      }
     }
     if (!bounds) bounds = frame.getBoundingClientRect();
     x = event.clientX;
@@ -123,8 +129,14 @@
     animations = [];
   }
   function playWhenVisible() {
-    if (!canAnimate || !inView || !enabled || document.hidden) stopPour();
-    else if (!animations.length && !replayTimer) startPour();
+    if (!canAnimate || !inView || document.hidden) {
+      reset();
+      stopPour();
+    } else if (enabled && !animations.length && !replayTimer) {
+      startPour();
+    } else if (!enabled && !guiding) {
+      stopPour();
+    }
   }
   function startPour() {
     stopPour();
@@ -161,6 +173,7 @@
     cycle.onfinish = () => {
       if (animations[0] !== cycle) return;
       animations = [];
+      if (!enabled) return;
       replayTimer = setTimeout(() => {
         replayTimer = 0;
         playWhenVisible();
