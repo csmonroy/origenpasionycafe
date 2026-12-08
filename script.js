@@ -43,7 +43,6 @@ function closeMenu(returnFocus = false) {
   if (returnFocus) toggle?.focus();
 }
 if (toggle && menu) {
-  menu.classList.add('is-enhanced');
   toggle.addEventListener('click', () => {
     if (languagePicker) languagePicker.open = false;
     const open = menu.classList.toggle('is-open');
@@ -61,9 +60,31 @@ if (toggle && menu) {
     if (event.relatedTarget && !event.relatedTarget.closest('.nav')) closeMenu();
   });
   const desktop = window.matchMedia('(min-width: 1051px)');
-  const closeOnResize = () => closeMenu();
-  if (desktop.addEventListener) desktop.addEventListener('change', closeOnResize);
-  else desktop.addListener(closeOnResize);
+  const inner = menu.closest('.header-inner');
+  function fitMenu() {
+    const active = document.activeElement;
+    const wasCompact = inner.classList.contains('compact-nav');
+    let compact = !desktop.matches;
+    if (!compact) {
+      // Measure the full row, including the logo, language switch and contact buttons.
+      inner.classList.remove('compact-nav');
+      compact = inner.scrollWidth > inner.clientWidth + 1;
+    }
+    inner.classList.toggle('compact-nav', compact);
+    if (wasCompact === compact) return;
+    closeMenu();
+    if (compact && menu.contains(active)) toggle.focus();
+    else if (!compact && active === toggle) menu.querySelector('a').focus();
+  }
+  fitMenu();
+  if (desktop.addEventListener) desktop.addEventListener('change', fitMenu);
+  else desktop.addListener(fitMenu);
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(fitMenu);
+    observer.observe(inner);
+    observer.observe(inner.querySelector('.site-gateway'));
+  } else window.addEventListener('resize', fitMenu);
+  document.fonts?.ready.then(fitMenu);
 }
 const faq = document.querySelector('.faq-list');
 if (faq && !('name' in document.createElement('details'))) {

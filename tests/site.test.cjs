@@ -85,20 +85,94 @@ test('switching language restores a known coffee and follows subsequent manual c
   }
 });
 
+function headerElement() {
+  const classes = new Set(), attributes = new Map();
+  return Object.assign(new EventTarget(), {
+    classList: {
+      add: name => classes.add(name),
+      remove: name => classes.delete(name),
+      contains: name => classes.has(name),
+      toggle(name, on = !classes.has(name)) {
+        if (on) classes.add(name);
+        else classes.delete(name);
+        return on;
+      }
+    },
+    getAttribute: name => attributes.get(name),
+    setAttribute: (name, value) => attributes.set(name, value)
+  });
+}
+
+test('the header adapts to the loaded text and preserves keyboard navigation when resizing', async () => {
+  const inner = headerElement(), menu = headerElement(), toggle = headerElement(), link = headerElement();
+  let requiredWidth = 1230;
+  inner.clientWidth = 1250;
+  Object.defineProperty(inner, 'scrollWidth', {get() {
+    return inner.classList.contains('compact-nav') ? inner.clientWidth : Math.max(inner.clientWidth, requiredWidth);
+  }});
+  menu.closest = () => inner;
+  menu.querySelector = () => link;
+  menu.querySelectorAll = () => [link];
+  menu.contains = element => element === link;
+  inner.querySelector = () => headerElement();
+  let resize, fontsLoaded;
+  const fonts = {ready: new Promise(resolve => { fontsLoaded = resolve; })};
+  class ResizeObserver {
+    constructor(callback) { resize = callback; }
+    observe() {}
+  }
+  const desktop = Object.assign(new EventTarget(), {matches: true});
+  const {context} = setup('es-CO', false, undefined, {
+    globals: {ResizeObserver},
+    window: {ResizeObserver, matchMedia: () => desktop, addEventListener() {}},
+    document: {
+      fonts, addEventListener() {},
+      querySelector: selector => ({ '.nav-toggle': toggle, '.nav-list': menu, '.header-inner': inner })[selector]
+    }
+  });
+  for (const element of [link, toggle]) element.focus = () => { context.document.activeElement = element; };
+  assert.equal(inner.classList.contains('compact-nav'), false);
+
+  link.focus();
+  requiredWidth = 1310;
+  fontsLoaded();
+  await fonts.ready;
+  assert.equal(inner.classList.contains('compact-nav'), true, 'the final font no longer fits in one row');
+  assert.equal(context.document.activeElement, toggle);
+  toggle.dispatchEvent(new Event('click'));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  inner.clientWidth = 1280;
+  resize();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true', 'resizing within the same mode keeps the menu open');
+
+  inner.clientWidth = 1380;
+  resize();
+  assert.equal(inner.classList.contains('compact-nav'), false);
+  assert.equal(menu.classList.contains('is-open'), false);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(context.document.activeElement, link);
+
+  desktop.matches = false;
+  desktop.dispatchEvent(new Event('change'));
+  assert.equal(inner.classList.contains('compact-nav'), true, 'narrow viewports use the compact menu');
+});
+
 test('older media query listeners still allow coffee selection and exclusive FAQ opening', () => {
-  const menu = new EventTarget(), toggle = new EventTarget(), faq = new EventTarget();
-  menu.classList = { add() {} };
+  const menu = headerElement(), toggle = headerElement(), inner = headerElement(), faq = new EventTarget();
+  inner.clientWidth = inner.scrollWidth = 1300;
+  menu.closest = () => inner;
+  menu.contains = () => false;
   menu.querySelectorAll = () => [];
   const questions = [new EventTarget(), new EventTarget()];
   faq.querySelectorAll = () => questions;
   let resizeListener;
   const s = setup('es-CO', false, undefined, {
     document: {
-      querySelector: selector => ({ '.nav-toggle': toggle, '.nav-list': menu, '.faq-list': faq })[selector],
+      querySelector: selector => ({ '.nav-toggle': toggle, '.nav-list': menu, '.faq-list': faq, '.header-inner': inner })[selector],
       createElement: () => ({}),
       addEventListener() {}
     },
-    window: { matchMedia: () => ({ addListener(fn) { resizeListener = fn; } }) }
+    window: { addEventListener() {}, matchMedia: () => ({ matches: true, addListener(fn) { resizeListener = fn; } }) }
   });
   assert.equal(typeof resizeListener, 'function');
   s.choose('bourbon_rosado');

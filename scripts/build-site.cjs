@@ -31,6 +31,10 @@ function sharedNavigation(html, page) {
   const fallback = `<noscript id="navigation-fallback"><style>
     [data-privacy-settings], .form > label, .form > select, .form > input, .form > textarea, .form > details,
     .form > .form-field, .form > .form-row, .form > .selection-status, .form > .form-note { display: none; }
+    @media (min-width: 1051px) {
+      .site-header .header-inner > .nav { flex: 1 1 auto; min-width: 0; }
+      .site-header .nav-list { flex-wrap: wrap; }
+    }
     @media (max-width: 1050px) {
       html { --anchor-offset: 12px; }
       .site-header { position: static; }

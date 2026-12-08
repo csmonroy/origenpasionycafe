@@ -26,8 +26,8 @@
   <meta name="twitter:description" content="How Origen, Pasión y Café uses contact information and optional website analytics.">
   <meta name="twitter:image" content="https://origenpasionycafe.com/img/social-card.png">
   <link rel="icon" type="image/png" href="/img/favicon.png">
-  <link rel="stylesheet" href="/styles.css?v=20261208-7">
-  <script src="/script.js?v=20261208-8" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=20261208-13">
+  <script src="/script.js?v=20261208-13" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -84,6 +84,10 @@
 <noscript id="navigation-fallback"><style>
     [data-privacy-settings], .form > label, .form > select, .form > input, .form > textarea, .form > details,
     .form > .form-field, .form > .form-row, .form > .selection-status, .form > .form-note { display: none; }
+    @media (min-width: 1051px) {
+      .site-header .header-inner > .nav { flex: 1 1 auto; min-width: 0; }
+      .site-header .nav-list { flex-wrap: wrap; }
+    }
     @media (max-width: 1050px) {
       html { --anchor-offset: 12px; }
       .site-header { position: static; }

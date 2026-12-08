@@ -66,7 +66,8 @@ em { font-weight: 500; }
 .nav-list { display: flex; align-items: center; gap: 28px; list-style: none; padding: 0; margin: 0; }
 .nav-list a { display: block; padding: 12px 0; font-weight: 500; }
 .nav-list a:hover, .footer-main a:hover { color: var(--gold); }
-.nav-toggle { display: none; }
+.nav-toggle { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 44px; height: 44px; padding: 0; background: transparent; border: 1px solid #ffffff40; color: inherit; }
+.nav-toggle span { width: 18px; height: 1px; background: currentColor; }
 .hero { background: var(--ink); color: var(--cream); }
 .hero-inner { display: grid; grid-template-columns: 1.08fr 1fr; gap: 64px; align-items: center; padding-top: 48px; padding-bottom: 72px; }
 .hero .eyebrow { color: #ddc297; display: flex; align-items: center; gap: 12px; }
@@ -209,12 +210,8 @@ textarea { resize: vertical; min-height: 90px; }
   :root { --page-gutter: 20px; }
   .section { padding: 65px 0; }
   .header-inner { flex-wrap: wrap; }
-  .nav-toggle:not([hidden]) { display: block; width: 44px; height: 44px; background: transparent; border: 1px solid #ffffff40; padding: 12px 10px; }
-  .nav-toggle span { display: block; height: 1px; margin: 5px 0; background: var(--cream); }
   .nav-list { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: 15px; }
   .nav-list a { padding: 12px; font-size: 13px; }
-  .nav-list.is-enhanced { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(var(--menu-viewport) - var(--header-height)); overflow-y: auto; overscroll-behavior: contain; background: var(--ink); padding: 10px 20px 20px; border-top: 1px solid #ffffff25; box-shadow: 0 15px 25px #0002; }
-  .nav-list.is-open { display: flex; }
   .hero-inner { grid-template-columns: 1fr; gap: 35px; padding-top: 38px; padding-bottom: 45px; }
   h1 { font-size: clamp(37px, 8vw, 54px); }
   .hero-description { max-width: 52ch; }
@@ -307,10 +304,7 @@ textarea { resize: vertical; min-height: 90px; }
 @media (max-width: 1050px) {
   .header-inner { gap: 12px; }
   .nav { flex: none; }
-  .nav-toggle { display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 44px; height: 44px; background: transparent; border: 1px solid #ffffff40; padding: 12px; color: inherit; }
-  .nav-toggle span { height: 1px; width: 18px; background: currentColor; }
-  .nav-list.is-enhanced { display: none; position: absolute; top: 100%; left: 0; right: 0; padding: 20px 24px; background: var(--ink); border-top: 1px solid #ffffff25; max-height: calc(var(--menu-viewport) - var(--header-height)); overflow-y: auto; }
-  .nav-list.is-open { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+  .nav-toggle { display: flex; }
   .nav-list a { font-size: 14px; }
   .roasting-grid { gap: 40px; }
   .business-hero .hero-actions { align-items: flex-start; }
@@ -462,8 +456,7 @@ input, select, textarea { font-size: 16px; }
   .header-inner, .business-page .header-inner { min-height: 63px; width: calc(100% - 24px); flex-wrap: nowrap; gap: 6px; padding-block: 5px; }
   .brand-logo, .business-page .brand-logo { width: clamp(72px, calc(34vw - 36px), 106px); }
   .business-page .brand-division { display: none; }
-  .nav-toggle:not([hidden]) { display: flex; align-items: center; justify-content: center; padding: 0; border-color: transparent; }
-  .nav-toggle span { margin: 0; }
+  .nav-toggle { border-color: transparent; }
   .language-switch, .language-trigger { width: 44px; }
   .language-trigger { gap: 3px; padding: 0; }
   .site-gateway { min-height: 44px; padding: 5px 10px; gap: 6px; font-size: 13px; }
@@ -485,10 +478,11 @@ input, select, textarea { font-size: 16px; }
   .business-page .roaster-photo { width: 100%; justify-self: center; }
 }
 @media (max-width: 520px) {
+  .site-header .brand { flex: 0 1 auto; min-width: 48px; }
   .site-gateway .gateway-full { display: none; }
   .site-gateway .gateway-short { display: inline; }
 }
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .site-gateway .icon-arrow { display: none; }
 }
 @media (max-width: 360px) {
@@ -547,7 +541,7 @@ input, select, textarea { font-size: 16px; }
 .story-photo img { width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
 .story-grid { align-items: start; }
 .nav-list a[aria-current] { color: #e5c99a; text-decoration: underline; text-underline-offset: 7px; text-decoration-thickness: 1px; }
-.nav-list { gap: clamp(16px, 1.7vw, 28px); }
+.nav-list { gap: clamp(16px, 1.4vw, 24px); }
 .experience-fit { margin: 24px 0; font-size: 17px; color: var(--muted); max-width: 46ch; }
 .learning-list { list-style: none; padding: 0; margin: 0; }
 .learning-list li { position: relative; padding: 0 0 18px 24px; font-size: 16px; line-height: 1.7; }
@@ -606,6 +600,37 @@ input, select, textarea { font-size: 16px; }
 @media (max-width: 1050px) {
   .nav-list:not(.is-open) { display: none; }
 }
+@media (min-width: 1051px) {
+  .header-inner > .brand { flex: none; }
+  .header-inner > .nav { flex: 1 0 auto; }
+  .nav-list { justify-content: center; }
+  .nav-list a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 8px;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .language-switch { margin-left: 0; }
+}
+.compact-nav > .nav { flex: none; }
+.compact-nav .language-switch { margin-left: auto; }
+.compact-nav .nav-toggle { display: flex; }
+.compact-nav .nav-list {
+  display: none;
+  position: absolute;
+  inset: 100% 0 auto;
+  max-height: calc(var(--menu-viewport) - var(--header-height));
+  padding: 12px var(--page-gutter);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--ink);
+  border-top: 1px solid #ffffff25;
+  box-shadow: 0 12px 24px #0002;
+}
+.compact-nav .nav-list.is-open { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; }
+.compact-nav .nav-list a { display: block; min-height: 44px; padding: 12px 0; line-height: 1.4; white-space: normal; }
 @media (min-width: 1051px) and (max-width: 1399px) {
   .business-page .brand-division { display: none; }
   .header-inner, .business-page .header-inner { gap: 12px; }
