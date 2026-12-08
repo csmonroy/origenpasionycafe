@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://origenpasionycafe.com/img/social-card.png">
   <link rel="icon" type="image/png" href="/img/favicon.png">
   <link rel="stylesheet" href="/styles.css?v=20261208-7">
-  <script src="/script.js?v=20261208-7" defer></script>
+  <script src="/script.js?v=20261208-8" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -80,7 +80,7 @@
   ]
 }
   </script>
-  <script src="/analytics.js?v=20261102-2" defer></script>
+  <script src="/analytics.js?v=20261208-8" defer></script>
 <noscript id="navigation-fallback"><style>
     [data-privacy-settings], .form > label, .form > select, .form > input, .form > textarea, .form > details,
     .form > .form-field, .form > .form-row, .form > .selection-status, .form > .form-note { display: none; }
@@ -111,7 +111,63 @@
       </a>
     </div>
   </header>
-  <section id="privacy-panel" class="privacy-panel" aria-label="Medición opcional del sitio" hidden><p>¿Medir visitas y clics a WhatsApp con Google Analytics? <a href="/privacidad/">Privacidad</a></p><div class="privacy-actions"><button type="button" data-privacy-choice="accepted">Aceptar</button><button type="button" data-privacy-choice="rejected">Rechazar</button></div></section><main id="contenido" class="container privacy-copy"><h1>Privacidad</h1><p>Última actualización: 6 de diciembre de 2026.</p><h2 id="responsable">Quién atiende tus datos</h2><p>Origen, Pasión y Café, en Bogotá, atiende las consultas recibidas a través de sus canales de contacto. Para preguntas sobre tus datos, correcciones o solicitudes de eliminación, escríbenos a <a href="mailto:contacto@origenpasionycafe.com">contacto@origenpasionycafe.com</a>.</p><h2 id="consultas">Consultas y reservas</h2><p>Los formularios preparan un mensaje de WhatsApp en tu navegador. El sitio no envía ni guarda esos campos en una base de datos propia. La consulta se comparte con nosotros cuando tú envías el mensaje en WhatsApp. Usamos la información recibida para responder, preparar propuestas y coordinar tu pedido o experiencia.</p><p>WhatsApp, el correo y las redes sociales funcionan bajo sus propias condiciones y políticas de privacidad.</p><h2 id="medicion">Medición opcional</h2><p>Solo si aceptas, cargamos Google Analytics para conocer las páginas visitadas y los botones de contacto utilizados. Registramos el tipo de página, idioma, ubicación del botón y categoría del servicio. Un clic no se considera una venta ni una reserva confirmada.</p><p>Nuestra medición no envía los textos de los formularios, los mensajes de WhatsApp, nombres, correos, teléfonos ni la dirección residencial. Eliminamos los parámetros y fragmentos de la dirección de página que enviamos a Analytics. No activamos funciones publicitarias ni Google Signals.</p><p>Google Analytics utiliza cookies para distinguir navegadores y sesiones y procesa información técnica de la visita. Configuramos las cookies de medición por hasta 180 días. Google puede procesar información fuera de Colombia. Consulta <a href="https://policies.google.com/privacy">la política de privacidad de Google</a>.</p><h2 id="preferencias">Tu decisión</h2><p>Guardamos tu elección de aceptar o rechazar en este navegador durante 180 días. Puedes cambiarla desde «Preferencias de privacidad», al pie de cualquier página. Al retirar tu permiso, detenemos la medición futura y eliminamos las cookies de Analytics accesibles desde este sitio; esto no borra los datos ya enviados.</p><p>Si rechazas la medición, puedes consultar el catálogo y contactar con nosotros normalmente. La elección se aplica a este navegador; en otro dispositivo puedes elegir de nuevo.</p><button class="privacy-settings" type="button" data-privacy-settings>Preferencias de privacidad</button><h2 id="funcionamiento">Funcionamiento del sitio</h2><p>Cloudflare aloja y protege el sitio, y puede procesar datos técnicos necesarios para entregar las páginas y prevenir abusos. Las tipografías se descargan desde nuestro propio sitio.</p><p><a href="/">Volver al inicio</a></p></main><footer class="site-footer" id="pie">
+  <section id="privacy-panel" class="privacy-panel" aria-label="Medición opcional del sitio" hidden><p>¿Medir visitas y clics a WhatsApp con Google Analytics? <a href="/privacidad/">Privacidad</a></p><div class="privacy-actions"><button type="button" data-privacy-choice="accepted">Aceptar</button><button type="button" data-privacy-choice="rejected">Rechazar</button></div></section>
+  <script id="privacy-init">
+(() => {
+  const panel = document.getElementById('privacy-panel');
+  const key = 'origen-analytics-choice-v1';
+  const lifetime = 180 * 24 * 60 * 60 * 1000;
+  let choice = '';
+  let opener;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    const now = Date.now();
+    if (saved && ['accepted', 'rejected'].includes(saved.value) &&
+        Number.isFinite(saved.at) && saved.at <= now && now - saved.at < lifetime) {
+      choice = saved.value;
+    }
+  } catch {}
+
+  function measure() {
+    document.documentElement.style.setProperty('--notice-height', panel.offsetHeight + 'px');
+  }
+
+  function show(visible) {
+    panel.hidden = !visible;
+    measure();
+  }
+
+  panel.dataset.analyticsChoice = choice;
+  show(!choice);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(measure).observe(panel);
+  } else {
+    window.addEventListener('resize', measure);
+  }
+
+  panel.querySelectorAll('[data-privacy-choice]').forEach(button => {
+    button.addEventListener('click', () => {
+      const value = button.dataset.privacyChoice;
+      try {
+        localStorage.setItem(key, JSON.stringify({value, at: Date.now()}));
+      } catch {}
+      panel.dataset.analyticsChoice = value;
+      show(false);
+      opener?.focus();
+      panel.dispatchEvent(new Event('privacychoice'));
+    });
+  });
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-privacy-settings]');
+    if (!button) return;
+    opener = button;
+    show(true);
+    panel.querySelector('button').focus();
+  });
+})();
+  </script><main id="contenido" class="container privacy-copy"><h1>Privacidad</h1><p>Última actualización: 6 de diciembre de 2026.</p><h2 id="responsable">Quién atiende tus datos</h2><p>Origen, Pasión y Café, en Bogotá, atiende las consultas recibidas a través de sus canales de contacto. Para preguntas sobre tus datos, correcciones o solicitudes de eliminación, escríbenos a <a href="mailto:contacto@origenpasionycafe.com">contacto@origenpasionycafe.com</a>.</p><h2 id="consultas">Consultas y reservas</h2><p>Los formularios preparan un mensaje de WhatsApp en tu navegador. El sitio no envía ni guarda esos campos en una base de datos propia. La consulta se comparte con nosotros cuando tú envías el mensaje en WhatsApp. Usamos la información recibida para responder, preparar propuestas y coordinar tu pedido o experiencia.</p><p>WhatsApp, el correo y las redes sociales funcionan bajo sus propias condiciones y políticas de privacidad.</p><h2 id="medicion">Medición opcional</h2><p>Solo si aceptas, cargamos Google Analytics para conocer las páginas visitadas y los botones de contacto utilizados. Registramos el tipo de página, idioma, ubicación del botón y categoría del servicio. Un clic no se considera una venta ni una reserva confirmada.</p><p>Nuestra medición no envía los textos de los formularios, los mensajes de WhatsApp, nombres, correos, teléfonos ni la dirección residencial. Eliminamos los parámetros y fragmentos de la dirección de página que enviamos a Analytics. No activamos funciones publicitarias ni Google Signals.</p><p>Google Analytics utiliza cookies para distinguir navegadores y sesiones y procesa información técnica de la visita. Configuramos las cookies de medición por hasta 180 días. Google puede procesar información fuera de Colombia. Consulta <a href="https://policies.google.com/privacy">la política de privacidad de Google</a>.</p><h2 id="preferencias">Tu decisión</h2><p>Guardamos tu elección de aceptar o rechazar en este navegador durante 180 días. Puedes cambiarla desde «Preferencias de privacidad», al pie de cualquier página. Al retirar tu permiso, detenemos la medición futura y eliminamos las cookies de Analytics accesibles desde este sitio; esto no borra los datos ya enviados.</p><p>Si rechazas la medición, puedes consultar el catálogo y contactar con nosotros normalmente. La elección se aplica a este navegador; en otro dispositivo puedes elegir de nuevo.</p><button class="privacy-settings" type="button" data-privacy-settings>Preferencias de privacidad</button><h2 id="funcionamiento">Funcionamiento del sitio</h2><p>Cloudflare aloja y protege el sitio, y puede procesar datos técnicos necesarios para entregar las páginas y prevenir abusos. Las tipografías se descargan desde nuestro propio sitio.</p><p><a href="/">Volver al inicio</a></p></main><footer class="site-footer" id="pie">
     <div class="container footer-main">
       <div class="footer-contact">
         <h2>Contacto en Bogotá</h2>

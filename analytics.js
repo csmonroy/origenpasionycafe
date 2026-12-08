@@ -2,8 +2,6 @@
 (() => {
   'use strict';
   const id = 'G-PF2M4L02YS';
-  const key = 'origen-analytics-choice-v1';
-  const lifetime = 180 * 24 * 60 * 60 * 1000;
   const panel = document.getElementById('privacy-panel');
   if (!panel) return;
   const routes = {'/':'home','/en/':'home','/empresas/':'business','/en/business/':'business','/privacidad/':'privacy','/en/privacy/':'privacy'};
@@ -11,13 +9,7 @@
   // Preview environments never send production measurements.
   const production = window.location.hostname === 'origenpasionycafe.com' && Boolean(page);
   const services = {'Cata de café de especialidad':'tasting','Curso de métodos':'brewing_class','Experiencia personalizada':'personalised','Comprar café para casa':'coffee','Barra de café para eventos':'events','Coffee bar for events':'events','Café en verde':'green_coffee','Green coffee':'green_coffee','Café tostado por volumen':'bulk_coffee','Bulk roasted coffee':'bulk_coffee','Tostión de microlotes':'roasting','Microlot roasting':'roasting'};
-  let choice = null;
   let started = false;
-  let opener = null;
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (saved && ['accepted','rejected'].includes(saved.value) && saved.at <= Date.now() && Date.now()-saved.at < lifetime) choice=saved.value;
-  } catch (_) { /* The website also works when storage is unavailable. */ }
   function gtag() { window.dataLayer.push(arguments); }
   function forgetCookies() {
     for (const cookie of document.cookie.split(';')) {
@@ -27,7 +19,7 @@
     }
   }
   function start() {
-    if (!production || started || choice !== 'accepted') return;
+    if (!production || started || panel.dataset.analyticsChoice !== 'accepted') return;
     started=true;
     window.dataLayer=window.dataLayer || [];
     window.gtag=gtag;
@@ -43,30 +35,19 @@
     script.src='https://www.googletagmanager.com/gtag/js?id='+id;
     document.head.appendChild(script);
   }
-  function select(value) {
-    const previouslyStarted=started;
-    choice=value;
-    try { localStorage.setItem(key,JSON.stringify({value,at:Date.now()})); } catch (_) {}
-    panel.hidden=true;
-    opener?.focus();
-    if(value==='accepted') {
-      // A reload cleanly restores measurement after a prior withdrawal.
-      if(previouslyStarted && window['ga-disable-'+id]) window.location.reload();
-      else start();
-    } else {
+  function applyChoice() {
+    if (panel.dataset.analyticsChoice === 'accepted') {
+      start();
+    } else if (panel.dataset.analyticsChoice === 'rejected') {
       window['ga-disable-'+id]=true;
       forgetCookies();
       // Unload the Google tag so no later automatic events are sent.
-      if(previouslyStarted) window.location.reload();
+      if(started) window.location.reload();
     }
   }
-  panel.hidden=choice!==null;
-  document.querySelectorAll('[data-privacy-choice]').forEach(button=>button.addEventListener('click',()=>select(button.dataset.privacyChoice)));
-  document.querySelectorAll('[data-privacy-settings]').forEach(button=>button.addEventListener('click',()=>{
-    opener=button;panel.hidden=false;panel.querySelector('button')?.focus();
-  }));
+  panel.addEventListener('privacychoice', applyChoice);
   function contact(anchor) {
-    if(!production || choice!=='accepted' || !started || window['ga-disable-'+id]) return;
+    if(!production || panel.dataset.analyticsChoice!=='accepted' || !started || window['ga-disable-'+id]) return;
     let placement='direct_contact',service='general';
     if(anchor.id==='waBtn') { placement='reservation_form';service=services[document.getElementById('tipo')?.value]||'general'; }
     else if(anchor.id==='business-whatsapp') { placement='business_form';service=services[document.getElementById('business-service')?.value]||'general'; }
@@ -82,5 +63,5 @@
     const anchor=event.target.id==='reservation-form'?document.getElementById('waBtn'):event.target.id==='business-form'?document.getElementById('business-whatsapp'):null;
     if(anchor) contact(anchor);
   },true);
-  if(choice==='accepted') start();
+  applyChoice();
 })();

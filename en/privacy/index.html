@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://origenpasionycafe.com/img/social-card.png">
   <link rel="icon" type="image/png" href="/img/favicon.png">
   <link rel="stylesheet" href="/styles.css?v=20261208-7">
-  <script src="/script.js?v=20261208-7" defer></script>
+  <script src="/script.js?v=20261208-8" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -80,7 +80,7 @@
   ]
 }
   </script>
-  <script src="/analytics.js?v=20261102-2" defer></script>
+  <script src="/analytics.js?v=20261208-8" defer></script>
 <noscript id="navigation-fallback"><style>
     [data-privacy-settings], .form > label, .form > select, .form > input, .form > textarea, .form > details,
     .form > .form-field, .form > .form-row, .form > .selection-status, .form > .form-note { display: none; }
@@ -111,7 +111,63 @@
       </a>
     </div>
   </header>
-  <section id="privacy-panel" class="privacy-panel" aria-label="Optional site analytics" hidden><p>Measure visits and clicks to WhatsApp with Google Analytics? <a href="/en/privacy/">Privacy</a></p><div class="privacy-actions"><button type="button" data-privacy-choice="accepted">Accept</button><button type="button" data-privacy-choice="rejected">Decline</button></div></section><main id="contenido" class="container privacy-copy"><h1>Privacy</h1><p>Last updated: 6 December 2026.</p><h2 id="responsable">Who handles your information</h2><p>Origen, Pasión y Café, in Bogotá, handles enquiries received through its contact channels. For questions about your information, corrections or deletion requests, contact <a href="mailto:contacto@origenpasionycafe.com">contacto@origenpasionycafe.com</a>.</p><h2 id="consultas">Enquiries and bookings</h2><p>The forms prepare a WhatsApp message in your browser. The website does not send or store those fields in its own database. Your enquiry is shared with us when you send the message in WhatsApp. We use the information received to reply, prepare proposals and arrange your order or experience.</p><p>WhatsApp, email and social networks operate under their own terms and privacy policies.</p><h2 id="medicion">Optional analytics</h2><p>Only if you accept do we load Google Analytics to understand which pages are visited and which contact buttons are used. We record the page type, language, button placement and service category. A click is not treated as a sale or a confirmed booking.</p><p>Our analytics do not send form text, WhatsApp messages, names, email addresses, phone numbers or the residential address. We remove query parameters and fragments from the page address sent to Analytics. We do not enable advertising features or Google Signals.</p><p>Google Analytics uses cookies to distinguish browsers and sessions and processes technical information about visits. We configure analytics cookies for up to 180 days. Google may process information outside Colombia. See <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p><h2 id="preferencias">Your choice</h2><p>We store your acceptance or rejection in this browser for 180 days. You can change it through “Privacy preferences” at the bottom of any page. Withdrawing permission stops future measurement and deletes Analytics cookies accessible from this website; it does not delete data already sent.</p><p>If you decline analytics, you can still view the catalogue and contact us normally. Your choice applies to this browser; on another device you can choose again.</p><button class="privacy-settings" type="button" data-privacy-settings>Privacy preferences</button><h2 id="funcionamiento">Website operation</h2><p>Cloudflare hosts and protects the site and may process the technical data needed to serve pages and prevent abuse. Fonts are served from our own site.</p><p><a href="/en/">Back to home</a></p></main><footer class="site-footer" id="pie">
+  <section id="privacy-panel" class="privacy-panel" aria-label="Optional site analytics" hidden><p>Measure visits and clicks to WhatsApp with Google Analytics? <a href="/en/privacy/">Privacy</a></p><div class="privacy-actions"><button type="button" data-privacy-choice="accepted">Accept</button><button type="button" data-privacy-choice="rejected">Decline</button></div></section>
+  <script id="privacy-init">
+(() => {
+  const panel = document.getElementById('privacy-panel');
+  const key = 'origen-analytics-choice-v1';
+  const lifetime = 180 * 24 * 60 * 60 * 1000;
+  let choice = '';
+  let opener;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    const now = Date.now();
+    if (saved && ['accepted', 'rejected'].includes(saved.value) &&
+        Number.isFinite(saved.at) && saved.at <= now && now - saved.at < lifetime) {
+      choice = saved.value;
+    }
+  } catch {}
+
+  function measure() {
+    document.documentElement.style.setProperty('--notice-height', panel.offsetHeight + 'px');
+  }
+
+  function show(visible) {
+    panel.hidden = !visible;
+    measure();
+  }
+
+  panel.dataset.analyticsChoice = choice;
+  show(!choice);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(measure).observe(panel);
+  } else {
+    window.addEventListener('resize', measure);
+  }
+
+  panel.querySelectorAll('[data-privacy-choice]').forEach(button => {
+    button.addEventListener('click', () => {
+      const value = button.dataset.privacyChoice;
+      try {
+        localStorage.setItem(key, JSON.stringify({value, at: Date.now()}));
+      } catch {}
+      panel.dataset.analyticsChoice = value;
+      show(false);
+      opener?.focus();
+      panel.dispatchEvent(new Event('privacychoice'));
+    });
+  });
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-privacy-settings]');
+    if (!button) return;
+    opener = button;
+    show(true);
+    panel.querySelector('button').focus();
+  });
+})();
+  </script><main id="contenido" class="container privacy-copy"><h1>Privacy</h1><p>Last updated: 6 December 2026.</p><h2 id="responsable">Who handles your information</h2><p>Origen, Pasión y Café, in Bogotá, handles enquiries received through its contact channels. For questions about your information, corrections or deletion requests, contact <a href="mailto:contacto@origenpasionycafe.com">contacto@origenpasionycafe.com</a>.</p><h2 id="consultas">Enquiries and bookings</h2><p>The forms prepare a WhatsApp message in your browser. The website does not send or store those fields in its own database. Your enquiry is shared with us when you send the message in WhatsApp. We use the information received to reply, prepare proposals and arrange your order or experience.</p><p>WhatsApp, email and social networks operate under their own terms and privacy policies.</p><h2 id="medicion">Optional analytics</h2><p>Only if you accept do we load Google Analytics to understand which pages are visited and which contact buttons are used. We record the page type, language, button placement and service category. A click is not treated as a sale or a confirmed booking.</p><p>Our analytics do not send form text, WhatsApp messages, names, email addresses, phone numbers or the residential address. We remove query parameters and fragments from the page address sent to Analytics. We do not enable advertising features or Google Signals.</p><p>Google Analytics uses cookies to distinguish browsers and sessions and processes technical information about visits. We configure analytics cookies for up to 180 days. Google may process information outside Colombia. See <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p><h2 id="preferencias">Your choice</h2><p>We store your acceptance or rejection in this browser for 180 days. You can change it through “Privacy preferences” at the bottom of any page. Withdrawing permission stops future measurement and deletes Analytics cookies accessible from this website; it does not delete data already sent.</p><p>If you decline analytics, you can still view the catalogue and contact us normally. Your choice applies to this browser; on another device you can choose again.</p><button class="privacy-settings" type="button" data-privacy-settings>Privacy preferences</button><h2 id="funcionamiento">Website operation</h2><p>Cloudflare hosts and protects the site and may process the technical data needed to serve pages and prevent abuse. Fonts are served from our own site.</p><p><a href="/en/">Back to home</a></p></main><footer class="site-footer" id="pie">
     <div class="container footer-main">
       <div class="footer-contact">
         <h2>Contact us in Bogotá</h2>

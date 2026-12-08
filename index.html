@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="/styles.css?v=20261208-7">
   <link rel="stylesheet" href="/people-editorial.css?v=20261208-7">
   <script src="/hero-motion.js?v=20261208-6" defer></script>
-  <script src="/script.js?v=20261208-7" defer></script>
+  <script src="/script.js?v=20261208-8" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -231,7 +231,7 @@
   ]
 }
   </script>
-  <script src="/analytics.js?v=20261102-2" defer></script>
+  <script src="/analytics.js?v=20261208-8" defer></script>
 <noscript id="navigation-fallback"><style>
     [data-privacy-settings], .form > label, .form > select, .form > input, .form > textarea, .form > details,
     .form > .form-field, .form > .form-row, .form > .selection-status, .form > .form-note { display: none; }
@@ -265,6 +265,62 @@
     </div>
   </header>
   <section id="privacy-panel" class="privacy-panel" aria-label="Medición opcional del sitio" hidden><p>¿Medir visitas y clics a WhatsApp con Google Analytics? <a href="/privacidad/">Privacidad</a></p><div class="privacy-actions"><button type="button" data-privacy-choice="accepted">Aceptar</button><button type="button" data-privacy-choice="rejected">Rechazar</button></div></section>
+  <script id="privacy-init">
+(() => {
+  const panel = document.getElementById('privacy-panel');
+  const key = 'origen-analytics-choice-v1';
+  const lifetime = 180 * 24 * 60 * 60 * 1000;
+  let choice = '';
+  let opener;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    const now = Date.now();
+    if (saved && ['accepted', 'rejected'].includes(saved.value) &&
+        Number.isFinite(saved.at) && saved.at <= now && now - saved.at < lifetime) {
+      choice = saved.value;
+    }
+  } catch {}
+
+  function measure() {
+    document.documentElement.style.setProperty('--notice-height', panel.offsetHeight + 'px');
+  }
+
+  function show(visible) {
+    panel.hidden = !visible;
+    measure();
+  }
+
+  panel.dataset.analyticsChoice = choice;
+  show(!choice);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(measure).observe(panel);
+  } else {
+    window.addEventListener('resize', measure);
+  }
+
+  panel.querySelectorAll('[data-privacy-choice]').forEach(button => {
+    button.addEventListener('click', () => {
+      const value = button.dataset.privacyChoice;
+      try {
+        localStorage.setItem(key, JSON.stringify({value, at: Date.now()}));
+      } catch {}
+      panel.dataset.analyticsChoice = value;
+      show(false);
+      opener?.focus();
+      panel.dispatchEvent(new Event('privacychoice'));
+    });
+  });
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-privacy-settings]');
+    if (!button) return;
+    opener = button;
+    show(true);
+    panel.querySelector('button').focus();
+  });
+})();
+  </script>
   <main id="contenido" tabindex="-1">
     <section class="ritual" aria-labelledby="hero-title">
       <div class="ritual-heading">

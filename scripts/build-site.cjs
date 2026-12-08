@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const dictionary = JSON.parse(fs.readFileSync(path.join(root, 'content/en.json'), 'utf8'));
+const privacyNotice = fs.readFileSync(path.join(__dirname, 'privacy-notice.js'), 'utf8').trim();
 const origin = 'https://origenpasionycafe.com';
 const pages = [
   { file: 'index.html', enFile: 'en/index.html', es: '/', en: '/en/', business: false,
@@ -124,10 +125,13 @@ function metadata(html, page, english) {
     content.about = [{'@id':org['@id']},...services.map(service=>({'@id':service['@id']}))];
   }
   const schema = {'@context':'https://schema.org','@graph':[org,web,content,...services]};
+  html = html.replace(/(<section id="privacy-panel"[\s\S]*?<\/section>)/, (_, panel) =>
+    panel + '\n  <script id="privacy-init">\n' + privacyNotice + '\n  </script>');
   return html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '<script type="application/ld+json">\n'+JSON.stringify(schema,null,2)+'\n  </script>');
 }
 for (const page of pages) {
-  let spanish = sharedNavigation(fs.readFileSync(path.join(root,page.file),'utf8'), page);
+  const source = fs.readFileSync(path.join(root,page.file),'utf8').replace(/\s*<script id="privacy-init">[\s\S]*?<\/script>/, '');
+  let spanish = sharedNavigation(source, page);
   if (page.es === '/') {
     spanish = spanish.replace(/(<div class="brew-drawing" data-illustration="(\/img\/v60-origen\.svg)"[^>]*>)[\s\S]*?(<\/div>)/, (_, open, source, close) =>
       open + '\n' + fs.readFileSync(path.join(root, source.slice(1)), 'utf8').trim() + '\n      ' + close);
