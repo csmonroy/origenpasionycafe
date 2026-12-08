@@ -86,9 +86,10 @@
 .brew-kettle { transform-box: view-box; transform-origin: 252px 91px; }
 .brew-water-height { transform-box: view-box; transform-origin: 252px 93px; }
 @media (prefers-reduced-motion: no-preference) {
-  .brew-drawing:not(.is-guiding) :is(.brew-gesture, .brew-water-height, .brew-impact) {
+  .brew-drawing :is(.brew-gesture, .brew-water-height, .brew-impact) {
     transition: transform 160ms ease-out;
   }
+  .brew-drawing.is-guiding :is(.brew-gesture, .brew-water-height, .brew-impact) { transition-duration: 80ms; }
 }
 .brew-stream, .brew-coffee, .brew-ripple { transform-box: fill-box; }
 .brew-stream { transform-origin: center top; }

@@ -31,8 +31,8 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
     const part = Object.assign(new EventTarget(), {
       style: { removeProperty(name) { delete this[name]; } },
       setAttribute(name, value) { this[name] = value; },
-      animate(keyframes) {
-        const animation = { selector, keyframes, playState: 'running', cancel() { this.playState = 'idle'; } };
+      animate(keyframes, options) {
+        const animation = { selector, keyframes, options, playState: 'running', cancel() { this.playState = 'idle'; } };
         animations.push(animation);
         return animation;
       }
@@ -94,13 +94,6 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
     },
     setHidden(hidden) { document.hidden = hidden; document.dispatchEvent(new Event('visibilitychange')); },
     pendingTimers() { return timers.size; },
-    nextTimer() {
-      assert.equal(timers.size, 1, 'one pour is scheduled during the pause');
-      const [id, timer] = timers.entries().next().value;
-      assert.ok(timer.delay > 0, 'leave a pause between automatic pours');
-      timers.delete(id);
-      timer.callback();
-    },
     systemMotion(value) { media.matches = value; media.dispatchEvent(new Event('change')); },
     intersect(ratio) { intersection([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]); },
     pointer(type, x, y) {
@@ -114,10 +107,12 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
     },
     pours() { return animations.filter(animation => animation.selector === '.brew-stream').length; },
     isPouring() { return animations.some(animation => animation.selector === '.brew-stream' && animation.playState === 'running'); },
-    finish() {
-      for (const animation of animations.filter(item => item.playState === 'running')) {
-        animation.playState = 'finished';
-        animation.onfinish?.();
+    finishFiniteAnimations() {
+      for (const animation of animations) {
+        if (animation.playState === 'running' && animation.options.iterations !== Infinity) {
+          animation.playState = 'finished';
+          animation.onfinish?.();
+        }
       }
     }
   };
@@ -133,16 +128,33 @@ function translation(part) {
   return coordinates(part.style.transform);
 }
 
-test('the spout and the impact follow the same elliptical pour around the pointer position', () => {
-  const page = setup({ reduced: true });
+test('the spout and the impact stay on the same smoothly closed orbit around the pointer', () => {
+  const page = setup();
   page.intersect(1);
   page.pointer('pointermove', 420, 320);
   const orbits = page.animations.filter(animation => animation.selector === '.brew-orbit');
   assert.equal(orbits.length, 2);
   assert.deepEqual(orbits[0].keyframes, orbits[1].keyframes);
-  const points = Array.from(orbits[0].keyframes, frame => coordinates(frame.transform));
-  assert.equal(Math.hypot(...points[0]), 0);
-  assert.equal(Math.hypot(...points.at(-1)), 0);
+  assert.deepEqual(orbits[0].options, orbits[1].options);
+  const frames = orbits[0].keyframes;
+  const points = Array.from(frames, frame => coordinates(frame.transform));
+  const [startX, startY] = points[0];
+  const [endX, endY] = points.at(-1);
+  assert.ok(Math.hypot(endX - startX, endY - startY) < .01, 'the last position meets the first');
+  assert.ok(points.every(([x, y]) => Math.hypot(x, y) > 0), 'the pour keeps circling the centre');
+  const steps = points.slice(1).map(([x, y], i) => [x - points[i][0], y - points[i][1]]);
+  assert.ok(steps.every(([dx, dy]) => Math.hypot(dx, dy) > 0), 'every segment advances');
+  const offsets = frames.map((frame, i) => frame.offset ?? i / (frames.length - 1));
+  assert.equal(offsets[0], 0);
+  assert.equal(offsets.at(-1), 1);
+  const speeds = steps.map(([dx, dy], i) => Math.hypot(dx, dy) / (offsets[i + 1] - offsets[i]));
+  assert.ok(speeds.every(speed => Number.isFinite(speed) && speed > 0));
+  assert.ok(Math.max(...speeds) <= 1.1 * Math.min(...speeds), 'the pace stays even through the tight turns');
+  assert.equal(orbits[0].options.easing ?? 'linear', 'linear');
+  assert.ok(frames.every(frame => (frame.easing ?? 'linear') === 'linear'));
+  const [inX, inY] = steps.at(-1);
+  const [outX, outY] = steps[0];
+  assert.ok(inX * outX + inY * outY > 0, 'the pour continues forwards across the join');
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
   assert.ok(Math.min(...xs) < 0 && Math.max(...xs) > 0);
@@ -153,33 +165,30 @@ test('the spout and the impact follow the same elliptical pour around the pointe
   assert.notDeepEqual(translation(page.element('.brew-gesture')), [0, 0]);
 });
 
-test('moving over the V60 replays the pour and moves the kettle in the pointer direction', () => {
+test('moving into, around and back over the V60 guides the running pour without restarting it', () => {
   const page = setup();
   page.intersect(1);
-  page.finish();
   const initial = page.pours();
+  assert.equal(initial, 1);
   page.pointer('pointerenter', 200, 150);
   page.pointer('pointermove', 200, 150);
-  assert.equal(page.pours(), initial + 1);
-  assert.equal(page.pendingTimers(), 0, 'a mouse-driven pour replaces the pending automatic pour');
+  assert.equal(page.pours(), initial);
   const [left, top] = translation(page.element('.brew-gesture'));
 
   page.pointer('pointermove', 375, 305);
   page.pointer('pointermove', 420, 335);
   const [right, bottom] = translation(page.element('.brew-gesture'));
   assert.ok(right > left && bottom > top);
-  assert.equal(page.pours(), initial + 1, 'movement during the pour does not restart it');
-
-  page.finish();
-  page.pointer('pointermove', 405, 320);
-  assert.equal(page.pours(), initial + 2, 'moving again after completion starts a fresh pour');
+  assert.equal(page.pours(), initial);
   page.pointer('pointerleave', 621, 510);
+  assert.equal(page.isPouring(), true);
   page.pointer('pointerenter', 300, 220);
   page.pointer('pointermove', 300, 220);
-  assert.equal(page.pours(), initial + 3, 're-entering starts a fresh pour');
+  assert.equal(page.pours(), initial);
+  assert.equal(page.pendingTimers(), 0);
 });
 
-test('touch replays the pour after a pause while the illustration is visible', () => {
+test('touch shows running water throughout a continuous automatic cycle while the illustration is visible', () => {
   const page = setup({ touch: true });
   page.intersect(.19);
   assert.equal(page.pours(), 0);
@@ -189,15 +198,19 @@ test('touch replays the pour after a pause while the illustration is visible', (
   page.intersect(.8);
   assert.equal(page.pours(), 1);
   assert.ok(!page.element('.brew-gesture').style.transform);
-  page.finish();
-  assert.equal(page.pours(), 1);
-  page.nextTimer();
-  assert.equal(page.pours(), 2);
-  page.finish();
+  for (const animation of page.animations) {
+    assert.equal(animation.options.iterations, Infinity, animation.selector + ' must keep looping');
+  }
+  const stream = page.animations.find(animation => animation.selector === '.brew-stream');
+  assert.ok(stream.keyframes.every(frame => Number(frame.opacity) > 0), 'water stays visible across the seam');
+  page.finishFiniteAnimations();
+  assert.equal(page.isPouring(), true);
+  assert.equal(page.pendingTimers(), 0);
   page.intersect(.18);
+  assert.equal(page.isPouring(), false);
   assert.equal(page.pendingTimers(), 0);
   page.intersect(.65);
-  assert.equal(page.pours(), 3);
+  assert.equal(page.pours(), 2);
   page.intersect(0);
   assert.equal(page.isPouring(), false);
 });
@@ -209,12 +222,10 @@ test('a visible V60 resumes after a tab switch and respects the motion toggle', 
   assert.equal(page.isPouring(), false);
   page.setHidden(false);
   assert.equal(page.pours(), 2);
-  page.finish();
   page.setHidden(true);
   assert.equal(page.pendingTimers(), 0);
   page.setHidden(false);
   assert.equal(page.pours(), 3);
-  page.finish();
   page.element('setting').dispatchEvent(new Event('click'));
   assert.equal(page.pendingTimers(), 0);
   page.setHidden(true);
@@ -236,13 +247,41 @@ test('with reduced motion, a mouse move guides a single pour without starting au
   const [right, bottom] = translation(page.element('.brew-gesture'));
   assert.ok(right > left && bottom > top);
   assert.equal(page.pours(), 1);
-  page.finish();
+  for (const orbit of page.animations.filter(animation => animation.selector === '.brew-orbit')) {
+    assert.equal(Math.hypot(...coordinates(orbit.keyframes[0].transform)), 0);
+    assert.equal(Math.hypot(...coordinates(orbit.keyframes.at(-1).transform)), 0);
+  }
+  const kettle = page.animations.find(animation => animation.selector === '.brew-kettle');
+  assert.equal(kettle.keyframes[0].transform, 'rotate(0deg)');
+  assert.equal(kettle.keyframes.at(-1).transform, 'rotate(0deg)');
+  const stream = page.animations.find(animation => animation.selector === '.brew-stream');
+  assert.ok(stream.keyframes.at(-2).opacity > 0);
+  assert.equal(stream.keyframes.at(-1).opacity, 0);
+  page.finishFiniteAnimations();
+  assert.equal(page.isPouring(), false);
   assert.equal(page.pendingTimers(), 0);
+  page.intersect(1);
+  assert.equal(page.pours(), 1, 'finishing a manual gesture never enables autoplay');
   page.pointer('pointermove', 363, 210);
   assert.equal(page.pours(), 2);
   page.pointer('pointerleave', 621, 510);
   assert.equal(page.isPouring(), false);
   assert.ok(!page.element('.brew-gesture').style.transform);
+  assert.equal(page.pendingTimers(), 0);
+});
+
+test('enabling playback during a reduced-motion gesture switches to a single continuous pour', () => {
+  const page = setup({ reduced: true });
+  page.intersect(1);
+  page.pointer('pointermove', 300, 220);
+  assert.equal(page.isPouring(), true);
+  const manual = [...page.animations];
+  page.element('.brew-playback').dispatchEvent(new Event('click'));
+  page.finishFiniteAnimations();
+  assert.ok(manual.every(animation => animation.playState !== 'running'));
+  const running = page.animations.filter(animation => animation.playState === 'running');
+  assert.equal(running.filter(animation => animation.selector === '.brew-stream').length, 1);
+  assert.ok(running.every(animation => animation.options.iterations === Infinity));
   assert.equal(page.pendingTimers(), 0);
 });
 

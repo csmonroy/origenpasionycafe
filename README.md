@@ -31,7 +31,7 @@ Conservar estas redirecciones. No recrear las antiguas páginas con contenido du
 
 La revisión de estructura y rendimiento está en [docs/revision-2026-11-02.md](docs/revision-2026-11-02.md). La configuración y los estados más recientes de Google, Analytics y Bing están en [docs/revision-google-analytics-2026-11-03.md](docs/revision-google-analytics-2026-11-03.md). WhatsApp se integra en el encabezado; el menú móvil evita desplazamientos al inicializar y mantiene una alternativa sin JavaScript.
 
-Ejecutar `node scripts/build-site.cjs` y `node --test tests/*.test.cjs`. Las pruebas cubren precios, presets, mensajes bilingües, privacidad, enlaces, anclas, imágenes, sitemap y destinos de redirección. Revisar también menús, detalles desplegables y formularios en móvil y escritorio. Los cambios se publican al enviar main al repositorio conectado a Cloudflare Pages. Comprobar las respuestas 301 reales en producción: un servidor estático genérico puede ignorar `_redirects`.
+Ejecutar `node scripts/build-site.cjs` y `node --test tests/*.test.cjs`. Las pruebas cubren precios, presets, mensajes bilingües, privacidad, enlaces, anclas, imágenes, sitemap y destinos de redirección. Revisar también menús, detalles desplegables y formularios en móvil y escritorio. Después de probar cada modificación solicitada, publicarla en `main` y verificar el resultado en origenpasionycafe.com cuando termine el despliegue de Cloudflare Pages. Si se solicita solo una vista previa, dejar el cambio en local. Comprobar las respuestas 301 reales en producción: un servidor estático genérico puede ignorar `_redirects`.
 
 ## Medición de contactos y privacidad
 

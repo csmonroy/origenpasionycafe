@@ -15,7 +15,6 @@
   let x = 0;
   let y = 0;
   let inView = false;
-  let replayTimer = 0;
   let guiding = false;
   let animations = [];
   const canAnimate = Boolean(ritual && frame.querySelector('.brew-stream')?.animate);
@@ -42,8 +41,8 @@
       // Follow closely over the cone, then ease the range towards the edge of the artwork.
       const across = u - .41;
       const down = v - .39;
-      const dx = Math.round(27 * Math.tanh(across * 10) + 24 * across);
-      const dy = Math.round(8 * Math.tanh(down * 7) + 26 * down);
+      const dx = 27 * Math.tanh(across * 10) + 24 * across;
+      const dy = 8 * Math.tanh(down * 7) + 26 * down;
       const bedY = dy * .12 - dx * .06;
       // The drawn stream spans 87 SVG units from the spout to the coffee bed.
       waterHeight.style.transform = 'scaleY(' + (87 + bedY - dy) / 87 + ')';
@@ -64,7 +63,7 @@
     if (ritual && (!guiding || !animations.length)) {
       if (!guiding) frame.classList.add('is-guiding');
       guiding = true;
-      if (canAnimate) {
+      if (canAnimate && !animations.length) {
         frame.classList.add('mouse-pour');
         startPour();
       }
@@ -101,6 +100,7 @@
       if (enabled) frame.classList.add('motion-ready');
       else frame.classList.remove('motion-ready');
     }
+    stopPour();
     reset();
     playWhenVisible();
   }
@@ -121,20 +121,19 @@
   applyPreference();
 
   if (!ritual) return;
-  // Two turns expand from the centre and narrow again on the tilted surface of the grounds.
-  const orbitSteps = 48;
-  const pourOrbit = Array.from({ length: orbitSteps + 1 }, (_, step) => {
-    const progress = step / orbitSteps;
-    const angle = progress * 4 * Math.PI;
-    const radius = 34 * Math.sin(progress * Math.PI) ** 2;
-    const dx = radius * Math.sin(angle);
-    const dy = radius * .20 * Math.cos(angle) - dx * .06;
-    return { transform: 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px)' };
-  });
-
+  // Time each segment by its length on the tilted bed so the kettle keeps moving through each turn.
+  const steps = 96;
+  const path = [];
+  let distance = 0;
+  for (let i = 0; i <= steps; i++) {
+    const angle = i / steps * 4 * Math.PI;
+    const radius = 27 - 6 * Math.cos(angle / 2);
+    const x = radius * Math.sin(angle);
+    const y = radius * .24 * Math.cos(angle) - x * .06;
+    if (i) distance += Math.hypot(x - path[i - 1].x, y - path[i - 1].y);
+    path.push({x, y, distance});
+  }
   function stopPour() {
-    clearTimeout(replayTimer);
-    replayTimer = 0;
     if (animations.length) animations[0].onfinish = null;
     animations.forEach(animation => animation.cancel());
     animations = [];
@@ -143,54 +142,52 @@
     if (!canAnimate || !inView || document.hidden) {
       reset();
       stopPour();
-    } else if (enabled && !animations.length && !replayTimer) {
+    } else if (enabled && !animations.length) {
       startPour();
     } else if (!enabled && !guiding) {
       stopPour();
     }
   }
   function startPour() {
-    stopPour();
-    const duration = 4200;
-    function animate(selector, frames, options = {}) {
+    const duration = 5400;
+    const orbitY = enabled ? 0 : path[0].y;
+    const restingTilt = enabled ? 'rotate(-2.5deg)' : 'rotate(0deg)';
+    function animate(selector, frames, repeats = 1) {
       for (const part of frame.querySelectorAll(selector)) {
-        animations.push(part.animate(frames, { duration, fill: 'backwards', ...options }));
+        animations.push(part.animate(frames, {
+          duration: duration / repeats,
+          iterations: enabled ? Infinity : repeats
+        }));
       }
     }
     animate('.brew-kettle', [
-      { transform: 'rotate(0deg)' }, { transform: 'rotate(-4deg)', offset: .16 },
-      { transform: 'rotate(-3deg)', offset: .72 }, { transform: 'rotate(0deg)', offset: .92 },
-      { transform: 'rotate(0deg)' }
-    ], { easing: 'ease-in-out' });
-    animate('.brew-orbit', pourOrbit);
-    animate('.brew-stream', [
-      { opacity: 0, transform: 'scaleY(.02)' }, { opacity: 0, transform: 'scaleY(.02)', offset: guiding ? .025 : .10 },
-      { opacity: 1, transform: 'scaleY(1)', offset: guiding ? .12 : .22 }, { opacity: .78, transform: 'scaleY(1)', offset: .74 },
-      { opacity: .9, transform: 'scaleY(1)', offset: .83 }, { opacity: 0, transform: 'scaleY(1)', offset: .94 },
-      { opacity: 0, transform: 'scaleY(1)' }
+      { transform: restingTilt, easing: 'ease-in-out' },
+      { transform: 'rotate(-3.5deg)', easing: 'ease-in-out' },
+      { transform: restingTilt }
     ]);
+    animate('.brew-orbit', path.map(point => ({
+      transform: 'translate(' + point.x.toFixed(3) + 'px,' + (point.y - orbitY).toFixed(3) + 'px)',
+      offset: point.distance / distance
+    })));
+    animate('.brew-stream', enabled ? [
+      { opacity: .88, easing: 'ease-in-out' }, { opacity: 1, easing: 'ease-in-out' }, { opacity: .88 }
+    ] : [
+      { opacity: .88 }, { opacity: 1, offset: .15 }, { opacity: .95, offset: .94 }, { opacity: 0 }
+    ], enabled ? 4 : 1);
     animate('.brew-ripple', [
       { opacity: 0, transform: 'scale(.72)' }, { opacity: .95, offset: .3 },
       { opacity: 0, transform: 'scale(1.1)' }
-    ], { duration: 750, delay: 820, iterations: 3 });
+    ], 7);
     animate('.brew-drip', [
-      { opacity: 0, transform: 'translateY(-5px)' }, { opacity: 1, offset: .2 },
-      { opacity: .9, offset: .76 }, { opacity: 0, transform: 'translateY(31px)' }
-    ], { duration: 560, delay: 1030, iterations: 5, easing: 'ease-in' });
+      { opacity: 0, transform: 'translateY(-8px)', easing: 'ease-in' }, { opacity: 1, offset: .18 },
+      { opacity: .9, offset: .82 }, { opacity: 0, transform: 'translateY(38px)' }
+    ], 9);
     animate('.brew-coffee', [
-      { transform: 'scaleY(.65)' }, { transform: 'scaleY(.65)', offset: .24 },
-      { transform: 'scaleY(1)', offset: .94 }, { transform: 'scaleY(1)' }
-    ]);
-    const cycle = animations[0];
-    cycle.onfinish = () => {
-      if (animations[0] !== cycle) return;
-      animations = [];
-      if (!enabled) return;
-      replayTimer = setTimeout(() => {
-        replayTimer = 0;
-        playWhenVisible();
-      }, 1600);
-    };
+      { transform: 'scaleY(1)', easing: 'ease-in-out' },
+      { transform: 'scaleY(.985)', easing: 'ease-in-out' },
+      { transform: 'scaleY(1)' }
+    ], 2);
+    if (!enabled) animations[0].onfinish = stopPour;
   }
   if (canAnimate) {
     const updateVisibility = ratio => {
