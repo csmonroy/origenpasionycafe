@@ -15,7 +15,7 @@
   let x = 0;
   let y = 0;
   let inView = false;
-  let played = false;
+  let replayTimer = 0;
   let guiding = false;
   let animations = [];
   const canAnimate = Boolean(ritual && frame.querySelector('.brew-stream')?.animate);
@@ -57,7 +57,7 @@
 
   function follow(event) {
     if (!plane || !enabled || document.hidden || event.pointerType !== 'mouse') return;
-    if (ritual && (!waterHeight || !impact)) return;
+    if (ritual && (!waterHeight || !impact || (canAnimate && !inView))) return;
     if (ritual && (!guiding || !animations.length)) {
       if (!guiding) frame.classList.add('is-guiding');
       guiding = true;
@@ -79,6 +79,7 @@
   setting.type = 'button';
   setting.className = 'privacy-settings';
   const english = document.documentElement.lang.startsWith('en');
+  const playback = ritual?.querySelector('.brew-playback');
   setting.textContent = ritual
     ? (english ? 'V60 brewing animation' : 'Animación del V60')
     : (english ? 'Photo motion' : 'Movimiento de fotos');
@@ -86,15 +87,24 @@
   function applyPreference() {
     enabled = preference === 'on' || (preference !== 'off' && !reduced.matches);
     setting.setAttribute('aria-pressed', String(enabled));
+    if (playback && canAnimate) {
+      playback.textContent = enabled
+        ? (english ? 'Pause animation' : 'Pausar animación')
+        : (english ? 'Play animation' : 'Reproducir animación');
+      playback.hidden = false;
+      if (enabled) frame.classList.add('motion-ready');
+      else frame.classList.remove('motion-ready');
+    }
     reset();
-    if (!enabled) stopPour();
-    else playWhenVisible();
+    playWhenVisible();
   }
-  setting.addEventListener('click', () => {
+  function toggleMotion() {
     preference = enabled ? 'off' : 'on';
     try { sessionStorage.setItem(key, preference); } catch {}
     applyPreference();
-  });
+  }
+  setting.addEventListener('click', toggleMotion);
+  playback?.addEventListener('click', toggleMotion);
   function systemMotionChanged() {
     preference = null;
     try { sessionStorage.removeItem(key); } catch {}
@@ -106,17 +116,18 @@
 
   if (!ritual) return;
   function stopPour() {
+    clearTimeout(replayTimer);
+    replayTimer = 0;
     if (animations.length) animations[0].onfinish = null;
     animations.forEach(animation => animation.cancel());
     animations = [];
   }
   function playWhenVisible() {
-    if (!canAnimate || !inView || !enabled || played || document.hidden) return;
-    startPour();
+    if (!canAnimate || !inView || !enabled || document.hidden) stopPour();
+    else if (!animations.length && !replayTimer) startPour();
   }
   function startPour() {
     stopPour();
-    played = true;
     const duration = 4200;
     function animate(selector, frames, options = {}) {
       for (const part of frame.querySelectorAll(selector)) {
@@ -131,7 +142,8 @@
     animate('.brew-stream', [
       { opacity: 0, transform: 'scaleY(.02)' }, { opacity: 0, transform: 'scaleY(.02)', offset: guiding ? .025 : .10 },
       { opacity: 1, transform: 'scaleY(1)', offset: guiding ? .12 : .22 }, { opacity: .78, transform: 'scaleY(1)', offset: .74 },
-      { opacity: 1, transform: 'scaleY(1)' }
+      { opacity: .9, transform: 'scaleY(1)', offset: .83 }, { opacity: 0, transform: 'scaleY(1)', offset: .94 },
+      { opacity: 0, transform: 'scaleY(1)' }
     ]);
     animate('.brew-ripple', [
       { opacity: 0, transform: 'scale(.72)' }, { opacity: .95, offset: .3 },
@@ -147,28 +159,35 @@
     ]);
     const cycle = animations[0];
     cycle.onfinish = () => {
-      if (animations[0] === cycle) animations = [];
+      if (animations[0] !== cycle) return;
+      animations = [];
+      replayTimer = setTimeout(() => {
+        replayTimer = 0;
+        playWhenVisible();
+      }, 1600);
     };
   }
   if (canAnimate) {
+    const updateVisibility = ratio => {
+      inView = ratio >= .25;
+      playWhenVisible();
+    };
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(([entry]) => {
-        inView = entry.intersectionRatio >= .25;
-        if (!entry.isIntersecting) {
-          stopPour();
-          played = false;
-        } else {
-          playWhenVisible();
-        }
-      }, { threshold: [0, .25] }).observe(frame);
+        updateVisibility(entry.intersectionRatio);
+      }, { threshold: .25 }).observe(frame);
     } else {
-      inView = true;
-      playWhenVisible();
+      const measureVisibility = () => {
+        const rect = frame.getBoundingClientRect();
+        const width = Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0));
+        const height = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+        updateVisibility(rect.width && rect.height ? width * height / (rect.width * rect.height) : 0);
+      };
+      window.addEventListener('scroll', measureVisibility, { passive: true });
+      window.addEventListener('resize', measureVisibility);
+      measureVisibility();
     }
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) stopPour();
-      else playWhenVisible();
-    });
+    document.addEventListener('visibilitychange', playWhenVisible);
   }
   const list = ritual.querySelector('.ritual-choices');
   const choices = [...list.querySelectorAll('a')];

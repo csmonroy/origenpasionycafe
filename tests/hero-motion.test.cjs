@@ -12,8 +12,18 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
   const parts = new Map();
   const animations = [];
   const frames = new Map();
+  const timers = new Map();
   let frameId = 0;
+  let timerId = 0;
   let intersection;
+
+  function setTimeout(callback, delay) {
+    timers.set(++timerId, { callback, delay });
+    return timerId;
+  }
+  function clearTimeout(id) {
+    timers.delete(id);
+  }
 
   function element(selector) {
     if (parts.has(selector)) return parts.get(selector);
@@ -43,7 +53,12 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
   frame.firstElementChild = element('photo');
   frame.querySelector = selector => classes.has(selector.slice(1)) ? element(selector) : null;
   frame.querySelectorAll = selector => frame.querySelector(selector) ? [element(selector)] : [];
-  const ritual = { querySelector: () => list, querySelectorAll: () => [element('coffeePanel'), element('tastingPanel')] };
+  const playback = element('.brew-playback');
+  playback.hidden = true;
+  const ritual = {
+    querySelector: selector => selector === '.brew-playback' ? playback : list,
+    querySelectorAll: () => [element('coffeePanel'), element('tastingPanel')]
+  };
   const list = Object.assign(element('tabs'), { querySelectorAll: () => [element('coffeeTab'), element('tastingTab')] });
   const document = Object.assign(new EventTarget(), {
     hidden: false, documentElement: { lang: 'es' }, createElement: () => element('setting'),
@@ -58,16 +73,32 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
     media.addListener = listener => EventTarget.prototype.addEventListener.call(media, 'change', listener);
     media.addEventListener = undefined;
   }
-  const window = Object.assign(new EventTarget(), { matchMedia: () => media });
+  const window = Object.assign(new EventTarget(), {
+    innerWidth: 1024, innerHeight: 768, matchMedia: () => media, setTimeout, clearTimeout
+  });
   if (observer) window.IntersectionObserver = IntersectionObserver;
   vm.runInNewContext(source, {
-    document, window, IntersectionObserver, sessionStorage: { getItem: () => null },
+    document, window, IntersectionObserver, setTimeout, clearTimeout, sessionStorage: { getItem: () => null },
     requestAnimationFrame(callback) { frames.set(++frameId, callback); return frameId; },
     cancelAnimationFrame(id) { frames.delete(id); }
   });
 
   return {
     element,
+    scrollDrawingTo(top) {
+      rect.top = top;
+      rect.bottom = top + rect.height;
+      window.dispatchEvent(new Event('scroll'));
+    },
+    setHidden(hidden) { document.hidden = hidden; document.dispatchEvent(new Event('visibilitychange')); },
+    pendingTimers() { return timers.size; },
+    nextTimer() {
+      assert.equal(timers.size, 1, 'one pour is scheduled during the pause');
+      const [id, timer] = timers.entries().next().value;
+      assert.ok(timer.delay > 0, 'leave a pause between automatic pours');
+      timers.delete(id);
+      timer.callback();
+    },
     systemMotion(value) { media.matches = value; media.dispatchEvent(new Event('change')); },
     intersect(ratio) { intersection([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]); },
     pointer(type, x, y) {
@@ -80,6 +111,7 @@ function setup({ touch = false, reduced = false, business = false, legacyMedia =
       }
     },
     pours() { return animations.filter(animation => animation.selector === '.brew-stream').length; },
+    isPouring() { return animations.some(animation => animation.selector === '.brew-stream' && animation.playState === 'running'); },
     finish() {
       for (const animation of animations.filter(item => item.playState === 'running')) {
         animation.playState = 'finished';
@@ -103,6 +135,7 @@ test('moving over the V60 replays the pour and moves the kettle in the pointer d
   page.pointer('pointerenter', 200, 150);
   page.pointer('pointermove', 200, 150);
   assert.equal(page.pours(), initial + 1);
+  assert.equal(page.pendingTimers(), 0, 'a mouse-driven pour replaces the pending automatic pour');
   const [left, top] = translation(page.element('.brew-gesture'));
 
   page.pointer('pointermove', 375, 305);
@@ -120,28 +153,70 @@ test('moving over the V60 replays the pour and moves the kettle in the pointer d
   assert.equal(page.pours(), initial + 3, 're-entering starts a fresh pour');
 });
 
-test('touch autoplays once per visit to the illustration and ignores pointer motion', () => {
+test('touch replays the pour after a pause while the illustration is visible', () => {
   const page = setup({ touch: true });
-  page.intersect(0);
+  page.intersect(.19);
   assert.equal(page.pours(), 0);
-  page.intersect(1);
+  page.intersect(.25);
   page.pointer('pointerenter', 300, 220);
   page.pointer('pointermove', 360, 280);
   page.intersect(.8);
   assert.equal(page.pours(), 1);
   assert.ok(!page.element('.brew-gesture').style.transform);
-  page.intersect(0);
-  page.intersect(1);
+  page.finish();
+  assert.equal(page.pours(), 1);
+  page.nextTimer();
   assert.equal(page.pours(), 2);
+  page.finish();
+  page.intersect(.18);
+  assert.equal(page.pendingTimers(), 0);
+  page.intersect(.65);
+  assert.equal(page.pours(), 3);
+  page.intersect(0);
+  assert.equal(page.isPouring(), false);
 });
 
-test('reduced motion keeps the V60 still on entry and hover', () => {
+test('a visible V60 resumes after a tab switch and respects the motion toggle', () => {
+  const page = setup();
+  page.intersect(1);
+  page.setHidden(true);
+  assert.equal(page.isPouring(), false);
+  page.setHidden(false);
+  assert.equal(page.pours(), 2);
+  page.finish();
+  page.setHidden(true);
+  assert.equal(page.pendingTimers(), 0);
+  page.setHidden(false);
+  assert.equal(page.pours(), 3);
+  page.finish();
+  page.element('setting').dispatchEvent(new Event('click'));
+  assert.equal(page.pendingTimers(), 0);
+  page.setHidden(true);
+  page.setHidden(false);
+  assert.equal(page.pours(), 3, 'switching tabs respects the disabled setting');
+  page.element('setting').dispatchEvent(new Event('click'));
+  assert.equal(page.pours(), 4, 'enabling motion restarts the visible illustration');
+});
+
+test('reduced motion keeps the V60 still until playback is explicitly enabled', () => {
   const page = setup({ reduced: true });
   page.intersect(1);
   page.pointer('pointerenter', 120, 80);
   page.pointer('pointermove', 470, 390);
   assert.equal(page.pours(), 0);
   assert.ok(!page.element('.brew-gesture').style.transform);
+  const playback = page.element('.brew-playback');
+  assert.equal(playback.hidden, false);
+  assert.equal(playback.textContent, 'Reproducir animación');
+  playback.dispatchEvent(new Event('click'));
+  assert.equal(page.isPouring(), true);
+  assert.equal(playback.textContent, 'Pausar animación');
+  assert.equal(page.element('setting')['aria-pressed'], 'true');
+  playback.dispatchEvent(new Event('click'));
+  assert.equal(page.isPouring(), false);
+  assert.equal(page.element('setting')['aria-pressed'], 'false');
+  page.pointer('pointermove', 520, 240);
+  assert.equal(page.pours(), 1, 'the disabled animation ignores further motion');
 });
 
 test('legacy media query listeners keep the tabs working and respect live motion preferences', () => {
@@ -151,17 +226,26 @@ test('legacy media query listeners keep the tabs working and respect live motion
   page.systemMotion(true);
   page.pointer('pointerenter', 200, 150);
   assert.equal(page.pours(), 1);
+  assert.equal(page.isPouring(), false);
   assert.equal(page.element('setting')['aria-pressed'], 'false');
   page.element('tastingTab').dispatchEvent(new Event('click'));
   assert.equal(page.element('tastingPanel').hidden, false);
   assert.equal(page.element('coffeePanel').hidden, true);
+  page.systemMotion(false);
+  assert.equal(page.pours(), 2, 'restoring the system motion preference restarts the visible pour');
 });
 
-test('the visible hero plays without an observer and its tabs work without Web Animations', () => {
-  assert.equal(setup({ observer: false }).pours(), 1);
+test('the hero tracks the viewport without an observer and its tabs work without Web Animations', () => {
+  const fallback = setup({ observer: false });
+  assert.equal(fallback.pours(), 1);
+  fallback.scrollDrawingTo(740);
+  assert.equal(fallback.isPouring(), false);
+  fallback.scrollDrawingTo(340);
+  assert.equal(fallback.pours(), 2);
   const page = setup({ webAnimations: false, touch: true });
   page.element('tastingTab').dispatchEvent(new Event('click'));
   assert.equal(page.pours(), 0);
+  assert.equal(page.element('.brew-playback').hidden, true);
   assert.equal(page.element('tastingPanel').hidden, false);
   assert.equal(page.element('coffeePanel').hidden, true);
 });
