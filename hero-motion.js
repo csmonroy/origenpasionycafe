@@ -8,7 +8,6 @@
   let preference;
   try { preference = sessionStorage.getItem(key); } catch {}
   let enabled;
-  let gentlePour = false;
   let inView = false;
   let animations = [];
   const canAnimate = Boolean(ritual && frame.querySelector('.brew-stream')?.animate);
@@ -58,12 +57,8 @@
     : (english ? 'Photo motion' : 'Movimiento de fotos');
   document.querySelector('.footer-preferences')?.append(setting);
   function applyPreference() {
-    const gentle = Boolean(ritual && reduced.matches && desktopPointer.matches);
-    enabled = preference === 'on' || (preference !== 'off' && (!reduced.matches || gentle));
-    if (gentle !== gentlePour) {
-      gentlePour = gentle;
-      stopPour();
-    }
+    const autoplay = !reduced.matches || (canAnimate && desktopPointer.matches);
+    enabled = preference === 'on' || (preference !== 'off' && autoplay);
     setting.setAttribute('aria-pressed', String(enabled));
     if (playback && canAnimate) {
       playback.textContent = enabled
@@ -113,8 +108,7 @@
     }
   }
   function startPour() {
-    const duration = gentlePour ? 8200 : 5400;
-    const radiusScale = gentlePour ? .55 : 1;
+    const duration = 5400;
     function animate(selector, frames, repeats = 1) {
       for (const part of frame.querySelectorAll(selector)) {
         animations.push(part.animate(frames, {
@@ -124,10 +118,9 @@
       }
     }
     animate('.brew-orbit', path.map(point => ({
-      transform: 'translate(' + (point.x * radiusScale).toFixed(3) + 'px,' + (point.y * radiusScale).toFixed(3) + 'px)',
+      transform: 'translate(' + point.x.toFixed(3) + 'px,' + point.y.toFixed(3) + 'px)',
       offset: point.distance / distance
     })));
-    if (gentlePour) return;
     animate('.brew-kettle', [
       { transform: 'rotate(-2.5deg)', easing: 'ease-in-out' },
       { transform: 'rotate(-3.5deg)', easing: 'ease-in-out' },

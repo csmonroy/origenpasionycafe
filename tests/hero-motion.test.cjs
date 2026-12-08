@@ -266,21 +266,52 @@ test('autoplay starts on the first visible render without waiting for the inters
   }
 });
 
-test('a fine pointer with reduced motion autoplays a smaller, slower orbit without user input', () => {
-  const normal = setup();
-  const gentle = setup({ reduced: true });
-  assert.equal(gentle.pours(), 1);
-  assert.ok(gentle.animations.every(animation => animation.selector === '.brew-orbit'));
-  assert.deepEqual(gentle.animations[0].keyframes, gentle.animations[1].keyframes);
-  const orbit = page => page.animations.find(animation => animation.selector === '.brew-orbit');
-  const extent = animation => Math.max(...animation.keyframes.map(frame => Math.hypot(...coordinates(frame.transform))));
-  assert.ok(extent(orbit(gentle)) > 0);
-  assert.ok(extent(orbit(gentle)) < extent(orbit(normal)));
-  assert.ok(orbit(gentle).options.duration > orbit(normal).options.duration);
-  gentle.pointer('pointermove', 470, 390);
-  assert.equal(gentle.pours(), 1);
-  assert.deepEqual(gentle.inlineTransforms(), []);
-  assert.equal(gentle.element('.brew-playback').textContent, 'Pausar animación');
+test('each playback mode uses the complete mobile pour with the same trajectory and timing', () => {
+  const mobile = setup({ touch: true });
+  const mobileOptIn = setup({ touch: true, reduced: true });
+  mobileOptIn.element('.brew-playback').dispatchEvent(new Event('click'));
+  const tracks = page => structuredClone(page.animations.map(({ selector, index, keyframes, options }) =>
+    ({ selector, index, keyframes, options })));
+  const reference = tracks(mobile);
+  for (const part of ['.brew-orbit', '.brew-stream', '.brew-ripple', '.brew-drip', '.brew-kettle', '.brew-coffee']) {
+    assert.ok(reference.some(track => track.selector === part), part + ' must participate in every pour');
+  }
+  for (const page of [setup(), setup({ reduced: true }), mobileOptIn]) {
+    assert.equal(page.pours(), 1);
+    assert.deepEqual(tracks(page), reference);
+    assert.equal(page.element('.brew-playback').textContent, 'Pausar animación');
+  }
+});
+
+test('the drop becomes visible, descends, and wraps back to the start while transparent', () => {
+  const page = setup({ reduced: true });
+  const drops = page.animations.filter(track => track.selector === '.brew-drip');
+  assert.ok(drops.length > 0);
+  for (const { keyframes, options } of drops) {
+    assert.equal(options.iterations, Infinity);
+    assert.equal(keyframes[0].opacity, 0);
+    assert.ok(keyframes.slice(1, -1).some(frame => frame.opacity > 0));
+    assert.equal(keyframes.at(-1).opacity, 0);
+    const positions = keyframes.filter(frame => frame.transform).map(frame => {
+      const match = frame.transform.match(/^translateY\((-?[\d.]+)px\)$/);
+      assert.ok(match, 'the drop has a vertical position');
+      return Number(match[1]);
+    });
+    assert.ok(positions.at(-1) > positions[0], 'the drop travels down during its cycle');
+    assert.ok(positions.slice(1).every((y, i) => y >= positions[i]), 'visible drops never travel upwards');
+  }
+});
+
+test('desktop keeps its running animation when system motion preferences change', () => {
+  const page = setup();
+  const original = [...page.animations];
+  for (const reduced of [true, false]) {
+    page.systemMotion(reduced);
+    page.pointer('pointermove', 470, 390);
+    assert.equal(page.animations.length, original.length);
+    assert.ok(original.every(track => track.playState === 'running'));
+    assert.deepEqual(page.inlineTransforms(), []);
+  }
 });
 
 test('touch with reduced motion waits for the visitor to enable playback', () => {

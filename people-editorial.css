@@ -105,6 +105,9 @@
 .ritual-panel .btn { min-height: 46px; margin-top: 20px; background: var(--walnut); color: #fff7e9; }
 .ritual-panel .btn:hover { background: #573a28; }
 .ritual a:focus-visible { outline: 2px solid #85572f; outline-offset: 4px; }
+@media (min-width: 761px) and (max-height: 700px) {
+  .ritual-illustration { align-self: start; }
+}
 @media (min-width: 761px) and (max-height: 580px) {
   .ritual { --ritual-pad: 20px; }
   .ritual h1 { font-size: clamp(40px, 5vw, 68px); }
@@ -118,6 +121,11 @@
 .shop .section-heading { margin-bottom: clamp(28px,4vw,58px); }
 
 @media (min-width: 761px) {
+  .brew-scene {
+    transform-box: view-box;
+    transform-origin: center;
+    transform: scale(.96);
+  }
   .product { display: flex; flex-direction: column; }
   .product-body { display: flex; flex-direction: column; flex: 1; }
   .product-bottom { margin-top: auto; }
