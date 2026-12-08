@@ -199,6 +199,7 @@ if (languagePicker && menu) {
   const links = [...menu.querySelectorAll('a')].filter(link => link.pathname === location.pathname);
   let currentChapter;
   let editedForm;
+  let pendingNoticeHeight;
   let frame = 0;
 
   function readPosition() {
@@ -242,6 +243,13 @@ if (languagePicker && menu) {
   function scheduleReading() {
     if (!frame) frame = requestAnimationFrame(() => {
       frame = 0;
+      if (pendingNoticeHeight !== undefined) {
+        const height = pendingNoticeHeight + 'px';
+        if (main.style.getPropertyValue('--notice-height') !== height) {
+          main.style.setProperty('--notice-height', height);
+        }
+        pendingNoticeHeight = undefined;
+      }
       readPosition();
     });
   }
@@ -256,9 +264,16 @@ if (languagePicker && menu) {
   languagePicker.addEventListener('toggle', () => { if (languagePicker.open) readPosition(); });
   languagePicker.addEventListener('click', readPosition, true);
   if ('ResizeObserver' in window) {
-    const observer = new ResizeObserver(scheduleReading);
+    const notice = document.getElementById('privacy-panel');
+    const observer = new ResizeObserver(entries => {
+      if (notice && entries.some(entry => entry.target === notice)) {
+        pendingNoticeHeight = notice.offsetHeight;
+      }
+      scheduleReading();
+    });
     observer.observe(main);
     observer.observe(header);
+    if (notice) observer.observe(notice);
   }
   readPosition();
 }
