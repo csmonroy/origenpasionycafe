@@ -108,7 +108,7 @@ const presets = {
   cata: { service: 'Cata de café de especialidad' },
   curso_metodos: { service: 'Curso de métodos' },
   personalizada: { service: 'Experiencia personalizada' },
-  blend_de_casa: { service: 'Comprar café para casa', product: 'Blend de Casa' },
+  castillo_lavado: { service: 'Comprar café para casa', product: 'Castillo Lavado' },
   bourbon_rosado: { service: 'Comprar café para casa', product: 'Bourbon Rosado' },
   bourbon_sidra: { service: 'Comprar café para casa', product: 'Bourbon Sidra' }
 };

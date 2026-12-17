@@ -50,13 +50,13 @@ test('all published presets select the correct service or coffee', () => {
   const expected = {
     cata: 'Cata de café de especialidad', curso_metodos: 'Curso de métodos',
     personalizada: 'Experiencia personalizada',
-    blend_de_casa: 'Blend de Casa', bourbon_rosado: 'Bourbon Rosado', bourbon_sidra: 'Bourbon Sidra'
+    castillo_lavado: 'Castillo Lavado', bourbon_rosado: 'Bourbon Rosado', bourbon_sidra: 'Bourbon Sidra'
   };
   for (const [, preset] of html.matchAll(/data-preset="([^"]+)"/g)) {
     assert.ok(expected[preset], 'Unknown HTML preset: ' + preset);
     s.choose(preset);
     assert.ok(s.message().includes(expected[preset]), 'Incorrect message for ' + preset);
-    assert.equal(s.fields.get('product-field').hidden, !['blend_de_casa', 'bourbon_rosado', 'bourbon_sidra'].includes(preset));
+    assert.equal(s.fields.get('product-field').hidden, !['castillo_lavado', 'bourbon_rosado', 'bourbon_sidra'].includes(preset));
   }
 });
 
@@ -73,8 +73,8 @@ test('switching language restores a known coffee and follows subsequent manual c
     s.fields.get('producto').value = '';
     s.fields.get('producto').fire('change');
     assert.equal(selected(), '');
-    s.choose('blend_de_casa');
-    assert.equal(selected(), 'blend_de_casa');
+    s.choose('castillo_lavado');
+    assert.equal(selected(), 'castillo_lavado');
     s.choose('cata');
     assert.equal(selected(), '');
   }
@@ -281,14 +281,14 @@ test('choosing a product, experience or business service links directly to its f
 
 test('changing service clears the product and prevents stale coffee in reservations', () => {
   const s = setup();
-  s.choose('blend_de_casa');
+  s.choose('castillo_lavado');
   s.fields.get('cantidad').value = '2';
   s.fields.get('tipo').value = 'Curso de métodos';
   s.fields.get('tipo').fire('change');
   assert.equal(s.fields.get('producto').value, '');
   assert.equal(s.fields.get('cantidad').value, '');
   assert.equal(s.fields.get('date-field').hidden, false);
-  assert.ok(!s.message().includes('Blend de Casa'));
+  assert.ok(!s.message().includes('Castillo Lavado'));
   assert.ok(s.message().includes('Curso de métodos'));
 });
 

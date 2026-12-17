@@ -1,30 +1,12 @@
 # Imágenes del catálogo
 
-Generadas con la herramienta integrada ImageGen (modo product-mockup). Son ilustraciones del empaque, no fotografías del producto real. Los PNG originales se conservaron en la carpeta de imágenes generadas; el sitio utiliza copias WebP de 480, 800 y 1254 px. Las copias JPEG intermedias se retiraron de la publicación y permanecen en el historial de Git.
+Los montajes usan los diseños originales de la carpeta de marketing `Media/Bolsas de cafe`. Conservan la impresión de cada empaque y se publican en WebP cuadrado de 480, 800 y 1254 px.
 
-## blend-de-casa
-
-Archivos publicados: `img/blend-de-casa-480.webp`, `img/blend-de-casa-800.webp` e `img/blend-de-casa-1254.webp`.
-
-Prompt final:
-
-> Use case: product-mockup. Asset type: square ecommerce coffee catalog illustration, 1024x1024. Create one photorealistic studio packaging mockup: a single premium matte ivory 250 g flat-bottom resealable coffee pouch with a sealed top and subtle realistic paper creases. Upright bag, front view with a slight three-quarter turn showing the right gusset; entire bag visible, centered, occupies about 70% of image height. Seamless warm sand-beige studio background and surface, soft grounded shadow, diffused daylight from upper left. Restrained Colombian coffee brand palette with muted coffee brown and antique gold accents. A beautifully typeset large rectangular front label in muted coffee brown and antique gold has a refined classic serif wordmark: "ORIGEN", below a thin rule with a centered dot, then "PASIÓN Y CAFÉ". Below the brand, the product name must read exactly "Blend de Casa", crisp and legible. Bottom of label reads "250 g". This is an illustrative packaging concept for a website, not documentary evidence. Sophisticated tactile editorial product photography, coherent minimal luxury aesthetic. No other words or claims; no prices, tasting notes, certifications, medals, origin farms, barcodes, slogans or dates. No hands, no coffee cups, no plants, no loose beans, no props, no collage, no frame or watermark. Leave generous clear margin around the whole bag.
-
-## bourbon-rosado
-
-Archivos publicados: `img/bourbon-rosado-480.webp`, `img/bourbon-rosado-800.webp` e `img/bourbon-rosado-1254.webp`.
-
-Prompt final:
-
-> Use case: product-mockup. Asset type: square ecommerce coffee catalog illustration, 1024x1024. Create one photorealistic studio packaging mockup: a single premium matte ivory 250 g flat-bottom resealable coffee pouch with a sealed top and subtle realistic paper creases. Upright bag, front view with a slight three-quarter turn showing the right gusset; entire bag visible, centered, occupies about 70% of image height. Seamless very pale warm blush studio background and surface, soft grounded shadow, diffused daylight from upper left. Restrained Colombian coffee brand palette with dusty rose and warm burgundy accents. A beautifully typeset large rectangular front label in dusty rose and warm burgundy has a refined classic serif wordmark: "ORIGEN", below a thin rule with a centered dot, then "PASIÓN Y CAFÉ". Below the brand, the product name must read exactly "Bourbon Rosado", crisp and legible. Bottom of label reads "250 g". This is an illustrative packaging concept for a website, not documentary evidence. Sophisticated tactile editorial product photography, coherent minimal luxury aesthetic. No other words or claims; no prices, tasting notes, certifications, medals, origin farms, barcodes, slogans or dates. No hands, no coffee cups, no plants, no loose beans, no props, no collage, no frame or watermark. Leave generous clear margin around the whole bag.
-
-## bourbon-sidra
-
-Archivos publicados: `img/bourbon-sidra-480.webp`, `img/bourbon-sidra-800.webp` e `img/bourbon-sidra-1254.webp`.
-
-Prompt final:
-
-> Use case: product-mockup. Asset type: square ecommerce coffee catalog illustration, 1024x1024. Create one photorealistic studio packaging mockup: a single premium matte ivory 250 g flat-bottom resealable coffee pouch with a sealed top and subtle realistic paper creases. Upright bag, front view with a slight three-quarter turn showing the right gusset; entire bag visible, centered, occupies about 70% of image height. Seamless very pale warm sage studio background and surface, soft grounded shadow, diffused daylight from upper left. Restrained Colombian coffee brand palette with sage green and deep olive accents. A beautifully typeset large rectangular front label in sage green and deep olive has a refined classic serif wordmark: "ORIGEN", below a thin rule with a centered dot, then "PASIÓN Y CAFÉ". Below the brand, the product name must read exactly "Bourbon Sidra", crisp and legible. Bottom of label reads "250 g". This is an illustrative packaging concept for a website, not documentary evidence. Sophisticated tactile editorial product photography, coherent minimal luxury aesthetic. No other words or claims; no prices, tasting notes, certifications, medals, origin farms, barcodes, slogans or dates. No hands, no coffee cups, no plants, no loose beans, no props, no collage, no frame or watermark. Leave generous clear margin around the whole bag.
+| Café | Diseño original | Archivos en `img/` |
+| --- | --- | --- |
+| Castillo Lavado | Bolsa 250 kraft Tradicional Sello.png | `castillo-lavado-kraft-*.webp` |
+| Bourbon Rosado | Bolsa 250 transparente cafe molido.png | `bourbon-rosado-transparente-*.webp` |
+| Bourbon Sidra | Bolsa 250 transparente cafe molido.png | `bourbon-sidra-transparente-*.webp` |
 
 # Imágenes adicionales para empresas (2 de noviembre de 2026)
 
