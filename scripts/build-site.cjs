@@ -69,7 +69,7 @@ function sharedNavigation(html, page) {
       </nav>
     </div>
     <div class="container footer-bottom">
-      <div class="footer-signature"><a href="${items[0][0]}" aria-label="Origen, Pasión y Café — Volver al inicio"><img src="/img/logo-web-240.webp" width="240" height="106" loading="lazy" alt="Origen, Pasión y Café" class="footer-logo"></a><span>© 2026 Origen, Pasión y Café</span></div>
+      <div class="footer-signature"><a href="${items[0][0]}" aria-label="Origen, Pasión y Café — Volver al inicio"><img src="/img/logo-web-240.webp?v=1fc2a154" width="240" height="120" loading="lazy" alt="Origen, Pasión y Café" class="footer-logo"></a><span>© 2026 Origen, Pasión y Café</span></div>
       <div class="footer-preferences"><a href="/privacidad/">Privacidad</a><button class="privacy-settings" type="button" data-privacy-settings>Preferencias de privacidad</button></div>
     </div>
   </footer>`;

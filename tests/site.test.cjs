@@ -478,9 +478,10 @@ test('responsive image candidates exist and declare their actual widths', () => 
       for (const candidate of srcset.split(',')) {
         const [src,width]=candidate.trim().split(/\s+/);
         if (src.startsWith('https:')) continue;
-        assert.ok(fs.existsSync(path.join(root,src.slice(1))),src);
+        const pathname=new URL(src,'https://origenpasionycafe.com').pathname;
+        assert.ok(fs.existsSync(path.join(root,pathname.slice(1))),src);
         assert.match(width,/^\d+w$/);
-        const explicitWidth=src.match(/-(\d+)\.webp$/)?.[1];
+        const explicitWidth=pathname.match(/-(\d+)\.webp$/)?.[1];
         if (explicitWidth) assert.equal(width,explicitWidth+'w');
       }
     }
