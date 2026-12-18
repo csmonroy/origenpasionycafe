@@ -62,7 +62,7 @@ em { font-weight: 500; }
 .skip-link:focus { top: 12px; }
 .site-header { position: sticky; top: 0; z-index: 30; color: var(--cream); background: var(--ink); border-bottom: 1px solid #ffffff19; }
 .header-inner { display: flex; align-items: center; justify-content: flex-start; min-height: 88px; }
-.brand-logo { width: 132px; height: auto; }
+.brand-logo { width: 96px; height: auto; }
 .nav-list { display: flex; align-items: center; gap: 28px; list-style: none; padding: 0; margin: 0; }
 .nav-list a { display: block; padding: 12px 0; font-weight: 500; }
 .nav-list a:hover, .footer-main a:hover { color: var(--gold); }
@@ -168,7 +168,7 @@ textarea { resize: vertical; min-height: 90px; }
 .footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 24px; padding-top: 12px; border-top: 1px solid #ffffff28; color: #c7c0b3; }
 .footer-bottom a:hover, .footer-bottom button:hover { color: var(--cream); }
 .footer-signature { display: flex; align-items: center; gap: 10px; }
-.footer-logo { width: 92px; height: auto; }
+.footer-logo { width: 76px; height: auto; }
 .footer-preferences button[aria-pressed]::after { content: ''; display: inline-block; width: 25px; height: 14px; vertical-align: -.16em; margin-left: 8px; border: 1px solid #ad9e81; border-radius: 14px; background: radial-gradient(circle at 6px center, #d9cdb8 4px, transparent 4.5px); }
 .footer-preferences button[aria-pressed="true"]::after { border-color: var(--gold); background: radial-gradient(circle at 17px center, #302c23 4px, transparent 4.5px), var(--gold); }
 .wa-float { position: static; flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 10px; background: #d6bc8c; color: #302c23; border: 1px solid #f5f0e650; border-radius: 50px; }
@@ -433,8 +433,7 @@ input, select, textarea { font-size: 16px; }
 }
 @media (max-width: 1399px) and (min-width: 1051px) {
   .business-page .brand { gap: 8px; }
-  .brand-logo { width: 104px; }
-  .business-page .brand-logo { width: 90px; }
+  .brand-logo { width: 80px; }
   .brand-division { font-size: 12px; padding-left: 8px; }
   .business-page .nav-list { gap: 14px; }
   .site-gateway { padding-inline: 14px; font-size: 14px; gap: 12px; }
@@ -445,13 +444,13 @@ input, select, textarea { font-size: 16px; }
   .business-hero h1 { font-size: clamp(40px, 4.8vw, 52px); }
   .business-visual { width: 100%; }
   .business-page .brand { flex-direction: column; gap: 2px; }
-  .business-page .brand-logo { width: 104px; }
+  .brand-logo { width: 80px; }
   .business-page .brand-division { padding: 0; border: 0; max-width: none; font-size: 12px; text-align: center; }
 }
 @media (max-width: 760px) {
   :root { --header-height: 64px; }
   .header-inner, .business-page .header-inner { min-height: 63px; width: calc(100% - 24px); flex-wrap: nowrap; gap: 6px; padding-block: 5px; }
-  .brand-logo, .business-page .brand-logo { width: clamp(72px, calc(34vw - 36px), 104px); }
+  .brand-logo { width: 72px; }
   .business-page .brand-division { display: none; }
   .nav-toggle { border-color: transparent; }
   .language-switch, .language-trigger { width: 44px; }
